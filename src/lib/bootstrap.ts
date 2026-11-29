@@ -1,0 +1,284 @@
+import fs from "fs";
+import path from "path";
+import bcrypt from "bcryptjs";
+import type { ResultSetHeader, RowDataPacket } from "mysql2";
+import { getPool } from "./db";
+
+declare global {
+  var __einarBootstrapPromise: Promise<void> | undefined;
+}
+
+const REQUIRED_TABLES = [
+  "einar_users",
+  "einar_addresses",
+  "einar_products",
+  "einar_product_inventory",
+  "einar_cart_items",
+  "einar_wishlist_items",
+  "einar_orders",
+  "einar_order_items",
+  "einar_analytics_events",
+  "einar_newsletter_subscribers",
+  "einar_home_popup",
+  "einar_media_files",
+  "einar_contact_messages",
+];
+
+const INITIAL_PRODUCTS = [
+  {
+    slug: "jet-black-spartan-tee",
+    sku_code: "EN-01",
+    name: "Jet Black Spartan Tee",
+    subtitle: "Silver Spartan Chest Logo",
+    description:
+      "Made from thick 320 GSM combed Indian cotton with a strong 2.4 cm ribbed neck and relaxed shoulders. Finished with a clean silver Spartan logo on the chest.",
+    category: "boxy",
+    collection_name: "Monolith Drop 01",
+    fit_type: "Relaxed Boxy",
+    gsm: 320,
+    colour_name: "Jet Black",
+    swatch_hex: "#111215",
+    price_inr: 2499,
+    compare_at_inr: 2999,
+    badge: "Bestseller",
+    primary_image: "/images/tee-obsidian-front.jpg",
+    gallery: [
+      "/images/tee-obsidian-front.jpg",
+      "/images/hero-warrior-tee.jpg",
+      "/images/craft-fabric-detail.jpg",
+    ],
+    highlights: [
+      "100% pure long-fibre combed cotton",
+      "Soft matte wash that stays cool in Indian heat",
+      "Strong double stitching on sleeves and bottom hem",
+    ],
+    sizes: ["S", "M", "L", "XL", "XXL"],
+    stock: { S: 18, M: 26, L: 30, XL: 20, XXL: 12 },
+    is_featured: 1,
+  },
+  {
+    slug: "off-white-spartan-tee",
+    sku_code: "EN-02",
+    name: "Off-White Spartan Tee",
+    subtitle: "Black Spartan Chest Logo",
+    description:
+      "Clean off-white t-shirt stitched heavy enough so it is never see-through. Holds its crisp shape all day and features a sharp black Spartan logo on the chest.",
+    category: "boxy",
+    collection_name: "Monolith Drop 01",
+    fit_type: "Relaxed Boxy",
+    gsm: 320,
+    colour_name: "Off-White",
+    swatch_hex: "#EAECE8",
+    price_inr: 2499,
+    compare_at_inr: 2999,
+    badge: "New",
+    primary_image: "/images/tee-chalk-front.jpg",
+    gallery: [
+      "/images/tee-chalk-front.jpg",
+      "/images/hero-chalk-editorial.jpg",
+      "/images/craft-fabric-detail.jpg",
+    ],
+    highlights: [
+      "Thick 320 GSM cotton — zero see-through",
+      "Pre-washed so it will not shrink or lose collar shape",
+      "Relaxed chest fit with neat drop sleeves",
+    ],
+    sizes: ["S", "M", "L", "XL", "XXL"],
+    stock: { S: 15, M: 24, L: 24, XL: 16, XXL: 10 },
+    is_featured: 1,
+  },
+  {
+    slug: "dark-grey-spear-tee",
+    sku_code: "EN-03",
+    name: "Dark Grey Spear Tee",
+    subtitle: "Matte Black Spear Back Print",
+    description:
+      "Washed dark grey t-shirt with a soft matte look. Features a bold matte-black spear print on the upper back inspired by the EINAR logo.",
+    category: "graphic",
+    collection_name: "Warrior Graphic Series",
+    fit_type: "Relaxed Boxy",
+    gsm: 320,
+    colour_name: "Dark Grey",
+    swatch_hex: "#31343A",
+    price_inr: 2799,
+    compare_at_inr: 3299,
+    badge: "Back Print",
+    primary_image: "/images/tee-carbon-back.jpg",
+    gallery: [
+      "/images/tee-carbon-back.jpg",
+      "/images/lookbook-warrior-stance.jpg",
+      "/images/craft-fabric-detail.jpg",
+    ],
+    highlights: [
+      "Breathable print that never feels heavy or sticky",
+      "Special mineral wash for a rich dark grey tone",
+      "Wide shoulders for an easy, clean look",
+    ],
+    sizes: ["S", "M", "L", "XL", "XXL"],
+    stock: { S: 14, M: 20, L: 22, XL: 14, XXL: 8 },
+    is_featured: 1,
+  },
+  {
+    slug: "ash-grey-daily-tee",
+    sku_code: "EN-04",
+    name: "Ash Grey Daily Tee",
+    subtitle: "Tag-Free Comfort Fit",
+    description:
+      "A neat, closer everyday fit in soft ash grey. Made in breathable 280 GSM cotton with a tag-free neck inside so nothing scratches your skin.",
+    category: "tailored",
+    collection_name: "Core Essentials",
+    fit_type: "Regular Smart",
+    gsm: 280,
+    colour_name: "Ash Grey",
+    swatch_hex: "#9EA3AB",
+    price_inr: 2299,
+    compare_at_inr: 2699,
+    badge: "Daily Fit",
+    primary_image: "/images/tee-ash-front.jpg",
+    gallery: [
+      "/images/tee-ash-front.jpg",
+      "/images/craft-fabric-detail.jpg",
+    ],
+    highlights: [
+      "Breathable 280 GSM soft cotton for all-day wear",
+      "No scratchy neck tags — smooth finish inside",
+      "Clean regular shoulder cut for easy layering",
+    ],
+    sizes: ["S", "M", "L", "XL", "XXL"],
+    stock: { S: 20, M: 28, L: 28, XL: 22, XXL: 14 },
+    is_featured: 1,
+  },
+];
+
+async function runBootstrap(): Promise<void> {
+  const pool = getPool();
+
+  // Fast single-roundtrip check: if schema & core seed already exist, skip DDL
+  const [tableRows] = await pool.query<RowDataPacket[]>(
+    `SHOW TABLES LIKE 'einar_%'`
+  );
+  const existingNames = new Set(
+    tableRows.map((row) => String(Object.values(row)[0]))
+  );
+  const allTablesExist = REQUIRED_TABLES.every((t) => existingNames.has(t));
+
+  if (!allTablesExist) {
+    const schemaPath = path.join(process.cwd(), "database", "schema.sql");
+    const rawSql = fs.readFileSync(schemaPath, "utf8");
+    const statements = rawSql
+      .split(/;\s*(?:\r?\n|$)/)
+      .map((s) =>
+        s
+          .split(/\r?\n/)
+          .filter((line) => !line.trim().startsWith("--"))
+          .join("\n")
+          .trim()
+      )
+      .filter(Boolean);
+
+    for (const stmt of statements) {
+      await pool.query(stmt);
+    }
+  }
+
+  // Ensure existing einar_orders table has pending status enum + inventory_deducted flag
+  const [invDedColRows] = await pool.query<RowDataPacket[]>(
+    `SHOW COLUMNS FROM einar_orders LIKE 'inventory_deducted'`
+  );
+  if (invDedColRows.length === 0) {
+    await pool.query(
+      `ALTER TABLE einar_orders MODIFY COLUMN order_status ENUM('pending', 'placed', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled') NOT NULL DEFAULT 'pending'`
+    );
+    await pool.query(
+      `ALTER TABLE einar_orders ADD COLUMN inventory_deducted TINYINT(1) NOT NULL DEFAULT 0 AFTER order_status`
+    );
+    await pool.execute(
+      `UPDATE einar_orders SET order_status = 'pending' WHERE payment_status = 'pending' AND order_status = 'placed'`
+    );
+    await pool.execute(
+      `UPDATE einar_orders SET inventory_deducted = 1 WHERE payment_status = 'paid'`
+    );
+  }
+
+  // Only run seed checks if tables were freshly created or empty
+  if (!allTablesExist) {
+    const [prodCountRows] = await pool.query<RowDataPacket[]>(
+      "SELECT COUNT(*) AS cnt FROM einar_products"
+    );
+
+    if (Number(prodCountRows[0]?.cnt ?? 0) === 0) {
+      for (const p of INITIAL_PRODUCTS) {
+        const [insertRes] = await pool.execute<ResultSetHeader>(
+          `INSERT INTO einar_products
+            (slug, sku_code, name, subtitle, description, category, collection_name, fit_type, gsm, colour_name, swatch_hex, price_inr, compare_at_inr, badge, primary_image, gallery_json, highlights_json, sizes_json, is_featured, is_active)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+          [
+            p.slug,
+            p.sku_code,
+            p.name,
+            p.subtitle,
+            p.description,
+            p.category,
+            p.collection_name,
+            p.fit_type,
+            p.gsm,
+            p.colour_name,
+            p.swatch_hex,
+            p.price_inr,
+            p.compare_at_inr,
+            p.badge,
+            p.primary_image,
+            JSON.stringify(p.gallery),
+            JSON.stringify(p.highlights),
+            JSON.stringify(p.sizes),
+            p.is_featured,
+          ]
+        );
+
+        const productId = insertRes.insertId;
+        for (const sizeCode of p.sizes) {
+          const qty = p.stock[sizeCode as keyof typeof p.stock] ?? 10;
+          await pool.execute(
+            `INSERT INTO einar_product_inventory (product_id, size_code, colour_name, stock_qty, low_stock_threshold)
+             VALUES (?, ?, ?, ?, 5)`,
+            [productId, sizeCode, p.colour_name, qty]
+          );
+        }
+      }
+    }
+
+    const [adminRows] = await pool.query<RowDataPacket[]>(
+      "SELECT COUNT(*) AS cnt FROM einar_users WHERE role = 'admin'"
+    );
+
+    if (Number(adminRows[0]?.cnt ?? 0) === 0) {
+      const adminEmail = (
+        process.env.ADMIN_EMAIL ||
+        process.env.SMTP_USER ||
+        "admin@einar.in"
+      ).toLowerCase();
+      const adminPass = process.env.ADMIN_PASSWORD || "EinarAdmin@2026";
+      const hash = await bcrypt.hash(adminPass, 10);
+      await pool.execute(
+        `INSERT IGNORE INTO einar_users (name, email, phone, password_hash, role, is_active)
+         VALUES (?, ?, ?, ?, 'admin', 1)`,
+        ["EINAR Admin", adminEmail, "+91 9876543210", hash]
+      );
+    }
+
+    await pool.execute(
+      `INSERT IGNORE INTO einar_home_popup (id, is_active, title, image_url, redirect_url)
+       VALUES (1, 0, '', '', '/shop')`
+    );
+  }
+}
+
+export async function ensureDatabaseReady(): Promise<void> {
+  if (!globalThis.__einarBootstrapPromise) {
+    globalThis.__einarBootstrapPromise = runBootstrap().catch((err) => {
+      globalThis.__einarBootstrapPromise = undefined;
+      throw err;
+    });
+  }
+  await globalThis.__einarBootstrapPromise;
+}

@@ -22,15 +22,15 @@ export function PhilosophySection() {
         <RevealBlock className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
             <span className="font-mono text-[11px] font-medium tracking-[0.2em] text-[#5e6470] uppercase">
-              02 // Brand Identity & Logo DNA
+              02 // Our Logo & Meaning
             </span>
             <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#0b0c0e] sm:text-4xl lg:text-5xl">
-              THE ONE WARRIOR ETHOS
+              THE ONE WARRIOR STORY
             </h2>
           </div>
           <p className="max-w-md text-sm leading-relaxed text-[#454a54] sm:text-base">
-            Every silhouette and seam extends directly from our emblem —
-            balancing Spartan discipline with sharp modern geometry.
+            Every detail on our t-shirts comes from the EINAR logo — mixing
+            Spartan strength with clean everyday style.
           </p>
         </RevealBlock>
 
@@ -52,7 +52,7 @@ export function PhilosophySection() {
                       : "text-[#9ea3ab]"
                   }`}
                 >
-                  Official Lockup // Contrast Study
+                  Official Logo // Light & Dark
                 </span>
 
                 {/* Light / Dark Ground Switcher */}
@@ -72,7 +72,7 @@ export function PhilosophySection() {
                         : "text-[#9ea3ab] hover:text-white"
                     }`}
                   >
-                    Alabaster
+                    White
                   </button>
                   <button
                     type="button"
@@ -83,7 +83,7 @@ export function PhilosophySection() {
                         : "text-[#5e6470] hover:text-[#0b0c0e]"
                     }`}
                   >
-                    Obsidian
+                    Black
                   </button>
                 </div>
               </div>
@@ -132,11 +132,10 @@ export function PhilosophySection() {
                     surfacePreview === "light" ? "text-[#0b0c0e]" : "text-white"
                   }
                 >
-                  Adaptive Monolith Mark:
+                  Dual-Finish Logo:
                 </strong>{" "}
-                Finished in dual brushed-obsidian and brushed-chrome treatments
-                so every chest crest and neck print retains razor-sharp clarity
-                across both chalk white and obsidian tees.
+                Designed in dark and silver finishes so the EINAR mark stays
+                sharp and clear on both white and black t-shirts.
               </div>
             </div>
           </RevealBlock>

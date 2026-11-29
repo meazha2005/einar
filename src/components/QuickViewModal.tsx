@@ -2,22 +2,20 @@
 
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { ArrowRight, Check, Heart, Plus, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Plus, X } from "lucide-react";
-import { formatInr, type TeeProduct, type TeeSize } from "@/data/einarData";
+import type { ProductRecord } from "@/lib/products";
+import { formatInr } from "@/lib/format";
 import { useMotionSettings } from "./MotionProvider";
+import { useStore } from "./StoreProvider";
 
 interface QuickViewModalProps {
-  product: TeeProduct | null;
+  product: ProductRecord | null;
   onClose: () => void;
-  onAddToCart: (product: TeeProduct, size: TeeSize) => void;
 }
 
-export function QuickViewModal({
-  product,
-  onClose,
-  onAddToCart,
-}: QuickViewModalProps) {
+export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
   const { motionMode, setScrollLocked } = useMotionSettings();
 
   useEffect(() => {
@@ -78,11 +76,7 @@ export function QuickViewModal({
               <X className="h-4 w-4" />
             </button>
 
-            <QuickViewBody
-              key={product.id}
-              product={product}
-              onAddToCart={onAddToCart}
-            />
+            <QuickViewBody key={product.id} product={product} onClose={onClose} />
           </motion.div>
         </div>
       )}
@@ -92,25 +86,40 @@ export function QuickViewModal({
 
 function QuickViewBody({
   product,
-  onAddToCart,
+  onClose,
 }: {
-  product: TeeProduct;
-  onAddToCart: (product: TeeProduct, size: TeeSize) => void;
+  product: ProductRecord;
+  onClose: () => void;
 }) {
-  const [size, setSize] = useState<TeeSize>("L");
+  const { addToCart, wishlistIds, toggleWishlist } = useStore();
+  const firstInStock =
+    product.inventory.find((i) => i.stockQty > 0)?.sizeCode ??
+    product.sizes[0] ??
+    "L";
+  const [size, setSize] = useState<string>(firstInStock);
   const [added, setAdded] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
 
-  const handleAdd = () => {
-    onAddToCart(product, size);
+  const isSaved = wishlistIds.includes(product.id);
+  const selectedInv = product.inventory.find((i) => i.sizeCode === size);
+  const stockCount = selectedInv?.stockQty ?? 0;
+
+  const handleAdd = async () => {
+    setErrorMsg("");
+    const res = await addToCart(product, size, 1);
+    if (!res.ok) {
+      setErrorMsg(res.error || "Out of stock");
+      return;
+    }
     setAdded(true);
-    window.setTimeout(() => setAdded(false), 1100);
+    window.setTimeout(() => setAdded(false), 1200);
   };
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-12">
       <div className="relative aspect-[3/4] bg-[#f1f2f5] sm:col-span-6">
         <Image
-          src={product.image}
+          src={product.primaryImage}
           alt={product.name}
           fill
           sizes="(max-width: 639px) 100vw, 400px"
@@ -121,7 +130,7 @@ function QuickViewBody({
       <div className="flex flex-col justify-between p-5 sm:col-span-6 sm:p-7">
         <div>
           <span className="font-mono text-[11px] font-medium tracking-[0.18em] text-[#5e6470] uppercase">
-            {`${product.code} // ${product.gsm} // ${product.fit}`}
+            {`${product.skuCode} // ${product.gsm} GSM // ${product.fitType}`}
           </span>
           <h3 className="mt-2 font-display text-2xl font-bold tracking-tight text-[#0b0c0e]">
             {product.name}
@@ -149,46 +158,82 @@ function QuickViewBody({
         <div className="mt-6">
           <div className="mb-2 flex items-center justify-between text-xs">
             <span className="font-mono font-semibold text-[#5e6470] uppercase">
-              Select Size
+              Choose Size
             </span>
             <span className="font-mono text-[#0b0c0e]">
-              Colour: {product.colourName}
+              {stockCount > 0 ? `${stockCount} in stock` : "Out of stock"}
             </span>
           </div>
           <div className="grid grid-cols-5 gap-2">
-            {product.sizes.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setSize(s)}
-                className={`min-h-[42px] rounded-xl font-mono text-xs font-semibold transition-colors ${
-                  size === s
-                    ? "bg-[#0d0e11] text-white"
-                    : "bg-[#f2f3f5] text-[#262930] hover:bg-[#e5e7eb]"
-                }`}
-              >
-                {s}
-              </button>
-            ))}
+            {product.sizes.map((s) => {
+              const sStock =
+                product.inventory.find((i) => i.sizeCode === s)?.stockQty ?? 0;
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  disabled={sStock <= 0}
+                  onClick={() => setSize(s)}
+                  className={`min-h-[42px] rounded-xl font-mono text-xs font-semibold transition-colors disabled:opacity-35 ${
+                    size === s
+                      ? "bg-[#0d0e11] text-white"
+                      : "bg-[#f2f3f5] text-[#262930] hover:bg-[#e5e7eb]"
+                  }`}
+                >
+                  {s}
+                </button>
+              );
+            })}
           </div>
 
-          <button
-            type="button"
-            onClick={handleAdd}
-            className="mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0d0e11] text-xs font-semibold tracking-[0.14em] text-white uppercase transition-colors hover:bg-[#262930]"
+          {errorMsg && (
+            <p className="mt-2 font-mono text-xs text-red-600">{errorMsg}</p>
+          )}
+
+          <div className="mt-4 flex gap-2">
+            <button
+              type="button"
+              disabled={stockCount <= 0}
+              onClick={handleAdd}
+              className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#0d0e11] text-xs font-semibold tracking-[0.14em] text-white uppercase transition-colors hover:bg-[#262930] disabled:opacity-45"
+            >
+              {added ? (
+                <>
+                  <Check className="h-4 w-4" />
+                  <span>Added to Bag</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="h-4 w-4" />
+                  <span>
+                    Add {size} — {formatInr(product.priceInr)}
+                  </span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => toggleWishlist(product)}
+              aria-label="Save to wishlist"
+              className={`flex h-[48px] w-[48px] shrink-0 items-center justify-center rounded-xl border transition-colors ${
+                isSaved
+                  ? "border-[#0b0c0e] bg-[#0d0e11] text-white"
+                  : "border-[#cfd3db] bg-white text-[#0b0c0e] hover:border-[#0b0c0e]"
+              }`}
+            >
+              <Heart className={`h-4 w-4 ${isSaved ? "fill-white" : ""}`} />
+            </button>
+          </div>
+
+          <Link
+            href={`/products/${product.slug}`}
+            onClick={onClose}
+            className="mt-3 flex items-center justify-center gap-1.5 text-xs font-semibold text-[#262930] hover:text-[#0b0c0e]"
           >
-            {added ? (
-              <>
-                <Check className="h-4 w-4" />
-                <span>Added to Bag</span>
-              </>
-            ) : (
-              <>
-                <Plus className="h-4 w-4" />
-                <span>Add {size} to Bag — {formatInr(product.priceInr)}</span>
-              </>
-            )}
-          </button>
+            <span>Open Full Product Page</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       </div>
     </div>

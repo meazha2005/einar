@@ -37,14 +37,14 @@ export function CraftSection() {
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#dfe2e7] bg-white px-5 py-4">
                 <div>
                   <p className="font-mono text-[10px] tracking-[0.16em] text-[#5e6470] uppercase">
-                    Textile Standard
+                    Fabric Quality
                   </p>
                   <p className="font-display text-sm font-bold text-[#0b0c0e]">
-                    Custom Milled Long-Staple Indian Cotton
+                    100% Combed Pure Indian Cotton
                   </p>
                 </div>
                 <span className="rounded-full bg-[#0d0e11] px-3 py-1 font-mono text-[11px] font-medium text-white">
-                  320 GSM // ZERO TORQUE
+                  320 GSM // PRE-WASHED
                 </span>
               </div>
             </div>
@@ -53,10 +53,10 @@ export function CraftSection() {
           {/* Right: Interactive Spec Selector */}
           <RevealBlock delay={0.08} className="lg:col-span-6">
             <span className="font-mono text-[11px] font-medium tracking-[0.2em] text-[#5e6470] uppercase">
-              03 // Garment Engineering
+              03 // Fabric & Stitching
             </span>
             <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#0b0c0e] sm:text-4xl">
-              BUILT TO OUTLAST SEASONS
+              MADE TO LAST FOR YEARS
             </h2>
 
             {/* Mobile-scrollable Tab Strip */}

@@ -1,104 +1,101 @@
-"use client";
-
-import React, { useCallback, useState } from "react";
-import type { TeeProduct, TeeSize } from "@/data/einarData";
-import { Navbar } from "@/components/Navbar";
+import React, { Suspense } from "react";
+import { connection } from "next/server";
+import { unstable_rethrow } from "next/navigation";
 import { HeroSection } from "@/components/HeroSection";
 import { BrandTicker } from "@/components/BrandTicker";
 import { CollectionSection } from "@/components/CollectionSection";
 import { PhilosophySection } from "@/components/PhilosophySection";
 import { CraftSection } from "@/components/CraftSection";
 import { LookbookSection } from "@/components/LookbookSection";
-import { FooterSection } from "@/components/FooterSection";
-import { QuickViewModal } from "@/components/QuickViewModal";
-import { CartDrawer, type CartItem } from "@/components/CartDrawer";
+import { DatabaseRetryNotice } from "@/components/DatabaseRetryNotice";
+import { HomeOfferPopup } from "@/components/HomeOfferPopup";
+import { listProducts, type ProductRecord } from "@/lib/products";
+import { getHomePopupConfig } from "@/lib/popup";
+
+async function HomeOfferPopupLoader() {
+  await connection();
+  let popup = null;
+  try {
+    popup = await getHomePopupConfig();
+  } catch (err) {
+    unstable_rethrow(err);
+    return null;
+  }
+  if (!popup?.isActive || !popup.imageUrl) {
+    return null;
+  }
+  return <HomeOfferPopup popup={popup} />;
+}
+
+async function FeaturedCollectionLoader() {
+  await connection();
+  let products: ProductRecord[] = [];
+  let dbUnavailable = false;
+  try {
+    products = await listProducts({ featuredOnly: true });
+  } catch (err) {
+    unstable_rethrow(err);
+    console.error("Home featured collection DB error:", err);
+    dbUnavailable = true;
+  }
+
+  if (dbUnavailable) {
+    return (
+      <section
+        id="collection"
+        className="border-b border-[#dfe2e7] bg-[#f6f7f9] py-8"
+      >
+        <DatabaseRetryNotice
+          title="Loading T-Shirt Collection"
+          message="The store database took too long to respond. Click below to retry."
+        />
+      </section>
+    );
+  }
+
+  return <CollectionSection products={products} />;
+}
+
+function CollectionSkeleton() {
+  return (
+    <section
+      id="collection"
+      className="border-b border-[#dfe2e7] bg-[#f6f7f9] py-16"
+    >
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="h-8 w-56 animate-pulse rounded-lg bg-[#e5e7eb]" />
+        <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-6">
+          {[1, 2, 3, 4].map((n) => (
+            <div
+              key={n}
+              className="aspect-[3/4] animate-pulse rounded-2xl bg-[#eceef1]"
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export default function HomePage() {
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
-  const [cartOpen, setCartOpen] = useState(false);
-  const [quickViewProduct, setQuickViewProduct] = useState<TeeProduct | null>(
-    null
-  );
-
-  const handleAddToCart = useCallback((product: TeeProduct, size: TeeSize) => {
-    setCartItems((prev) => {
-      const existingIndex = prev.findIndex(
-        (item) => item.product.id === product.id && item.size === size
-      );
-      if (existingIndex >= 0) {
-        return prev.map((item, idx) =>
-          idx === existingIndex
-            ? { ...item, quantity: item.quantity + 1 }
-            : item
-        );
-      }
-      return [...prev, { product, size, quantity: 1 }];
-    });
-  }, []);
-
-  const handleUpdateQty = useCallback(
-    (productId: string, size: TeeSize, delta: number) => {
-      setCartItems((prev) =>
-        prev
-          .map((item) =>
-            item.product.id === productId && item.size === size
-              ? { ...item, quantity: item.quantity + delta }
-              : item
-          )
-          .filter((item) => item.quantity > 0)
-      );
-    },
-    []
-  );
-
-  const handleRemoveItem = useCallback((productId: string, size: TeeSize) => {
-    setCartItems((prev) =>
-      prev.filter(
-        (item) => !(item.product.id === productId && item.size === size)
-      )
-    );
-  }, []);
-
-  const handleClearCart = useCallback(() => {
-    setCartItems([]);
-  }, []);
-
-  const totalCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
-
   return (
-    <div className="min-h-dvh bg-[#f6f7f9] text-[#0b0c0e]">
-      <Navbar cartCount={totalCount} onOpenCart={() => setCartOpen(true)} />
+    <main className="bg-[#f6f7f9] text-[#0b0c0e]">
+      <Suspense fallback={null}>
+        <HomeOfferPopupLoader />
+      </Suspense>
 
-      <main>
-        <div className="flex min-h-[calc(100dvh-4rem)] flex-col lg:h-[calc(100dvh-4rem)] lg:max-h-[940px]">
-          <HeroSection />
-          <BrandTicker />
-        </div>
-        <CollectionSection
-          onAddToCart={handleAddToCart}
-          onQuickView={setQuickViewProduct}
-        />
-        <PhilosophySection />
-        <CraftSection />
-        <LookbookSection />
-      </main>
+      <div className="flex min-h-[calc(100dvh-4rem)] flex-col sm:min-h-[calc(100dvh-4.5rem)] lg:h-[calc(100dvh-4.5rem)] lg:max-h-[940px]">
+        <HeroSection />
+        <BrandTicker />
+      </div>
 
-      <FooterSection />
+      <Suspense fallback={<CollectionSkeleton />}>
+        <FeaturedCollectionLoader />
+      </Suspense>
 
-      <QuickViewModal
-        product={quickViewProduct}
-        onClose={() => setQuickViewProduct(null)}
-        onAddToCart={handleAddToCart}
-      />
-
-      <CartDrawer
-        open={cartOpen}
-        items={cartItems}
-        onClose={() => setCartOpen(false)}
-        onUpdateQty={handleUpdateQty}
-        onRemoveItem={handleRemoveItem}
-        onClearCart={handleClearCart}
-      />
-    </div>
+      <PhilosophySection />
+      <CraftSection />
+      <LookbookSection />
+    </main>
   );
 }
