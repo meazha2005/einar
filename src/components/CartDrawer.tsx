@@ -103,7 +103,7 @@ export function CartDrawer() {
                     Your bag is empty
                   </p>
                   <p className="mt-1 text-xs text-[#5e6470]">
-                    Explore our 320 GSM tees and add your size here.
+                    Explore our quality-crafted tees and add your size here.
                   </p>
                   <Link
                     href="/shop"

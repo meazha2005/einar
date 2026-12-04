@@ -13,13 +13,18 @@ import {
   Printer,
 } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
-import { formatInr } from "@/lib/format";
+import {
+  formatIndianDateTime,
+  formatInr,
+  formatOrderPaymentBreakdown,
+} from "@/lib/format";
 import { openSecurePaymentModal } from "@/lib/paymentClient";
 
 interface OrderDetail {
   id: number;
   orderNumber: string;
   invoiceNumber: string;
+  orderSource?: "online" | "direct";
   customerName: string;
   customerEmail: string;
   customerPhone: string;
@@ -36,6 +41,10 @@ interface OrderDetail {
   shippingInr: number;
   gstInr: number;
   totalInr: number;
+  onlinePaidInr?: number;
+  cashPaidInr?: number;
+  balanceDueInr?: number;
+  paymentMethod?: string;
   paymentStatus: string;
   orderStatus: string;
   razorpayPaymentId: string | null;
@@ -209,10 +218,28 @@ function OrderInvoiceContent({
   }
 
   const isPaid = order.paymentStatus === "paid";
+  const isPartial = order.paymentStatus === "partial";
+  const isSettledOrPartial = isPaid || isPartial;
   const isPending = order.paymentStatus === "pending";
   const normalizedStatus =
     order.orderStatus === "placed" ? "confirmed" : order.orderStatus;
   const activeIdx = TRACK_STEPS.indexOf(normalizedStatus);
+  const paymentBreakdown = formatOrderPaymentBreakdown({
+    paymentMethod: order.paymentMethod,
+    paymentStatus: order.paymentStatus,
+    totalInr: order.totalInr,
+    onlinePaidInr: order.onlinePaidInr,
+    cashPaidInr: order.cashPaidInr,
+  });
+  const cityState = [
+    order.shippingAddress.city?.trim(),
+    order.shippingAddress.state?.trim(),
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const pin = order.shippingAddress.pincode?.trim();
+  const locationLine =
+    cityState && pin ? `${cityState} — ${pin}` : cityState || pin || "";
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
@@ -226,7 +253,7 @@ function OrderInvoiceContent({
         </Link>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {isPending && (
+          {isPending && order.orderSource !== "direct" && (
             <button
               type="button"
               disabled={retrying}
@@ -246,17 +273,19 @@ function OrderInvoiceContent({
             </button>
           )}
 
-          {isPaid && (
+          {isSettledOrPartial && (
             <>
-              <button
-                type="button"
-                disabled={sendingMail}
-                onClick={handleResendInvoice}
-                className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#d6d9e0] bg-white px-4 text-xs font-semibold text-[#0b0c0e] hover:border-[#0b0c0e]"
-              >
-                <Mail className="h-3.5 w-3.5" />
-                <span>{sendingMail ? "Sending..." : "Email Invoice"}</span>
-              </button>
+              {Boolean(order.customerEmail?.trim()) && (
+                <button
+                  type="button"
+                  disabled={sendingMail}
+                  onClick={handleResendInvoice}
+                  className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-[#d6d9e0] bg-white px-4 text-xs font-semibold text-[#0b0c0e] hover:border-[#0b0c0e]"
+                >
+                  <Mail className="h-3.5 w-3.5" />
+                  <span>{sendingMail ? "Sending..." : "Email Invoice"}</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -281,7 +310,7 @@ function OrderInvoiceContent({
         </div>
       )}
 
-      {isPending && (
+      {isPending && order.orderSource !== "direct" && (
         <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-amber-300 bg-amber-50 p-5 text-amber-950 print:hidden">
           <div className="flex items-start gap-3">
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
@@ -324,8 +353,8 @@ function OrderInvoiceContent({
         </p>
       )}
 
-      {/* Tracking Timeline (Paid Orders) */}
-      {isPaid && order.orderStatus !== "cancelled" && (
+      {/* Tracking Timeline (Confirmed / Paid Orders) */}
+      {isSettledOrPartial && order.orderStatus !== "cancelled" && (
         <div className="mt-6 rounded-3xl border border-[#dfe2e7] bg-white p-5 sm:p-6 print:hidden">
           <p className="font-mono text-[11px] font-semibold text-[#5e6470] uppercase">
             Live Order Progress
@@ -362,12 +391,13 @@ function OrderInvoiceContent({
               EINAR™
             </div>
             <p className="mt-1 font-mono text-[10px] tracking-[0.18em] text-[#9ea3ab] uppercase">
-              The One Warrior • Pure Cotton T-Shirts India
+              The One Warrior • Quality T-Shirts India
             </p>
           </div>
           <div className="text-left sm:text-right">
             <p className="font-mono text-[10px] tracking-widest text-[#9ea3ab] uppercase">
-              {isPaid ? "Order Invoice" : "Order Summary"}
+              {isSettledOrPartial ? "Order Invoice" : "Order Summary"}
+              {order.orderSource === "direct" ? " • Direct Billing" : ""}
             </p>
             <p className="mt-0.5 font-mono text-sm font-bold">
               {order.invoiceNumber}
@@ -385,17 +415,28 @@ function OrderInvoiceContent({
                 {order.shippingAddress.recipientName}
               </p>
               <p className="mt-1 text-xs leading-relaxed text-[#454a54]">
-                {order.shippingAddress.line1}
-                {order.shippingAddress.line2
-                  ? `, ${order.shippingAddress.line2}`
-                  : ""}
-                <br />
-                {order.shippingAddress.city}, {order.shippingAddress.state} —{" "}
-                {order.shippingAddress.pincode}
-                <br />
+                {order.shippingAddress.line1 && (
+                  <>
+                    {order.shippingAddress.line1}
+                    {order.shippingAddress.line2
+                      ? `, ${order.shippingAddress.line2}`
+                      : ""}
+                    <br />
+                  </>
+                )}
+                {locationLine && (
+                  <>
+                    {locationLine}
+                    <br />
+                  </>
+                )}
                 Phone: {order.shippingAddress.phone}
-                <br />
-                Email: {order.customerEmail}
+                {order.customerEmail ? (
+                  <>
+                    <br />
+                    Email: {order.customerEmail}
+                  </>
+                ) : null}
               </p>
             </div>
 
@@ -405,12 +446,9 @@ function OrderInvoiceContent({
               </p>
               <p className="mt-1.5 text-xs leading-relaxed text-[#262930]">
                 Order ID: <strong>{order.orderNumber}</strong>
+                {order.orderSource === "direct" ? " (Direct Billing)" : ""}
                 <br />
-                Date:{" "}
-                {new Date(order.createdAt).toLocaleString("en-IN", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })}
+                Date: {formatIndianDateTime(order.createdAt)} IST
                 <br />
                 Order Status:{" "}
                 <strong className="uppercase">
@@ -418,7 +456,14 @@ function OrderInvoiceContent({
                 </strong>
                 <br />
                 Payment Status:{" "}
-                <strong className="uppercase">{order.paymentStatus}</strong>
+                <strong className="uppercase">{order.paymentStatus}</strong> (
+                {paymentBreakdown.methodLabel})
+                {paymentBreakdown.splitLabel && (
+                  <>
+                    <br />
+                    {paymentBreakdown.splitLabel}
+                  </>
+                )}
                 {order.razorpayPaymentId && (
                   <>
                     <br />
@@ -481,9 +526,29 @@ function OrderInvoiceContent({
                 </span>
               </div>
               <div className="flex justify-between border-t border-[#0b0c0e] pt-3 font-display text-lg font-bold text-[#0b0c0e]">
-                <span>{isPaid ? "Total Paid" : "Total Payable"}</span>
+                <span>
+                  {isPaid
+                    ? "Total Paid"
+                    : isPartial
+                      ? "Total Bill"
+                      : "Total Payable"}
+                </span>
                 <span>{formatInr(order.totalInr)}</span>
               </div>
+              {paymentBreakdown.balanceDueInr > 0 && isPartial && (
+                <>
+                  <div className="flex justify-between text-xs text-[#262930]">
+                    <span>Amount Collected</span>
+                    <span className="font-semibold">
+                      {formatInr(paymentBreakdown.collectedInr)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-xs font-bold text-amber-700">
+                    <span>Balance Due</span>
+                    <span>{formatInr(paymentBreakdown.balanceDueInr)}</span>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>

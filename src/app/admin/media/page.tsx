@@ -12,6 +12,7 @@ import {
   Upload,
 } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
+import { formatIndianDate } from "@/lib/format";
 
 interface MediaItem {
   id: number;
@@ -281,7 +282,7 @@ export default function AdminMediaPage() {
                     </p>
                     <p className="mt-0.5 font-mono text-[11px] text-[#5e6470]">
                       {formatBytes(item.sizeBytes)} •{" "}
-                      {new Date(item.createdAt).toLocaleDateString("en-IN")}
+                      {formatIndianDate(item.createdAt)}
                     </p>
                   </div>
 

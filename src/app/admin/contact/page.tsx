@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Mail, MessageSquare, Phone, Search, Trash2 } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
+import { formatIndianDateTime } from "@/lib/format";
 
 interface ContactMessageRow {
   id: number;
@@ -208,10 +209,7 @@ export default function AdminContactPage() {
 
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-[11px] text-[#5e6470]">
-                    {new Date(item.createdAt).toLocaleString("en-IN", {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    })}
+                    {formatIndianDateTime(item.createdAt)} IST
                   </span>
 
                   <select

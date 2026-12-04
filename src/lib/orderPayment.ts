@@ -10,7 +10,8 @@ export interface OrderRecordRow extends RowDataPacket {
   id: number;
   order_number: string;
   invoice_number: string;
-  user_id: number;
+  order_source?: "online" | "direct";
+  user_id: number | null;
   customer_name: string;
   customer_email: string;
   customer_phone: string;
@@ -19,7 +20,10 @@ export interface OrderRecordRow extends RowDataPacket {
   shipping_inr: number;
   gst_inr: number;
   total_inr: number;
-  payment_status: "pending" | "paid" | "failed" | "refunded";
+  online_paid_inr?: number;
+  cash_paid_inr?: number;
+  payment_method?: "razorpay" | "online" | "cash" | "split";
+  payment_status: "pending" | "partial" | "paid" | "failed" | "refunded";
   order_status:
     | "pending"
     | "placed"
@@ -33,6 +37,7 @@ export interface OrderRecordRow extends RowDataPacket {
   razorpay_payment_id: string | null;
   razorpay_signature: string | null;
   invoice_sent_at: Date | null;
+  notes?: string | null;
   created_at: Date;
 }
 
@@ -185,6 +190,8 @@ export async function finalizePaidOrder(opts: {
       await conn.execute(
         `UPDATE einar_orders
          SET payment_status = 'paid',
+             online_paid_inr = total_inr,
+             cash_paid_inr = 0,
              order_status = CASE
                WHEN order_status IN ('pending', 'placed') THEN 'confirmed'
                ELSE order_status
@@ -199,15 +206,17 @@ export async function finalizePaidOrder(opts: {
         ]
       );
 
-      await conn.execute(`DELETE FROM einar_cart_items WHERE user_id = ?`, [
-        order.user_id,
-      ]);
+      if (order.user_id) {
+        await conn.execute(`DELETE FROM einar_cart_items WHERE user_id = ?`, [
+          order.user_id,
+        ]);
+      }
 
       await conn.execute(
         `INSERT INTO einar_analytics_events (event_type, page_path, user_id, session_id, metadata_json)
          VALUES ('purchase', '/checkout', ?, ?, ?)`,
         [
-          order.user_id,
+          order.user_id ?? null,
           opts.sessionId || "checkout",
           JSON.stringify({
             orderId: order.id,
@@ -239,7 +248,7 @@ export async function finalizePaidOrder(opts: {
   }
 
   let invoiceSent = false;
-  if (committedOrder && shouldSendInvoice) {
+  if (committedOrder && shouldSendInvoice && committedOrder.customer_email) {
     const addr = safeParseJson(committedOrder.shipping_address_json, {
       recipientName: committedOrder.customer_name,
       phone: committedOrder.customer_phone,
@@ -252,6 +261,7 @@ export async function finalizePaidOrder(opts: {
     const mailRes = await sendOrderInvoiceEmail({
       orderNumber: committedOrder.order_number,
       invoiceNumber: committedOrder.invoice_number,
+      orderSource: committedOrder.order_source === "direct" ? "direct" : "online",
       createdAt: new Date(committedOrder.created_at).toISOString(),
       customerName: committedOrder.customer_name,
       customerEmail: committedOrder.customer_email,
@@ -261,6 +271,9 @@ export async function finalizePaidOrder(opts: {
       shippingInr: Number(committedOrder.shipping_inr),
       gstInr: Number(committedOrder.gst_inr),
       totalInr: Number(committedOrder.total_inr),
+      paymentMethod: committedOrder.payment_method || "razorpay",
+      onlinePaidInr: Number(committedOrder.total_inr),
+      cashPaidInr: 0,
       paymentStatus: "paid",
       orderStatus: committedOrder.order_status,
       razorpayPaymentId: committedOrder.razorpay_payment_id,

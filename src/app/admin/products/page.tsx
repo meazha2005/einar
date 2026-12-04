@@ -75,6 +75,38 @@ interface UploadedMediaOption {
   fileUrl: string;
 }
 
+function getNextSkuCode(products: ProductRecord[]): string {
+  let maxNum = 0;
+  for (const product of products) {
+    const match = String(product.skuCode || "")
+      .trim()
+      .toUpperCase()
+      .match(/^EN-(\d+)$/);
+    if (match) {
+      const parsed = Number.parseInt(match[1], 10);
+      if (!Number.isNaN(parsed) && parsed > maxNum) {
+        maxNum = parsed;
+      }
+    }
+  }
+  if (maxNum === 0) {
+    maxNum = products.length;
+  }
+  return `EN-${String(maxNum + 1).padStart(2, "0")}`;
+}
+
+function normalizeHexForPicker(hex: string): string {
+  const trimmed = hex.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) {
+    return trimmed.toLowerCase();
+  }
+  if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
+    const [, r, g, b] = trimmed;
+    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase();
+  }
+  return "#111215";
+}
+
 export default function AdminProductsPage() {
   const { user, authLoading } = useStore();
   const [products, setProducts] = useState<ProductRecord[]>([]);
@@ -165,7 +197,10 @@ export default function AdminProductsPage() {
 
   const openCreate = () => {
     setErr("");
-    setForm(EMPTY_FORM);
+    setForm({
+      ...EMPTY_FORM,
+      skuCode: getNextSkuCode(products),
+    });
     setModalOpen(true);
   };
 
@@ -341,7 +376,7 @@ export default function AdminProductsPage() {
                     {p.name}
                   </h2>
                   <p className="text-xs text-[#5e6470]">
-                    {p.colourName} • {p.fitType} • {p.gsm} GSM
+                    {p.colourName} • {p.fitType}
                   </p>
                   <p className="mt-2 font-display text-base font-bold text-[#0b0c0e]">
                     {formatInr(p.priceInr)}
@@ -524,15 +559,30 @@ export default function AdminProductsPage() {
                   <label className="font-mono text-[10px] font-semibold text-[#5e6470] uppercase">
                     Swatch Hex
                   </label>
-                  <input
-                    type="text"
-                    required
-                    value={form.swatchHex}
-                    onChange={(e) =>
-                      setForm({ ...form, swatchHex: e.target.value })
-                    }
-                    className="mt-1 min-h-[40px] w-full rounded-xl border border-[#d6d9e0] px-3 font-mono text-xs"
-                  />
+                  <div className="mt-1 flex items-center gap-2">
+                    <input
+                      type="color"
+                      aria-label="Pick swatch colour"
+                      value={normalizeHexForPicker(form.swatchHex)}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          swatchHex: e.target.value.toUpperCase(),
+                        })
+                      }
+                      className="h-[40px] w-11 shrink-0 cursor-pointer rounded-xl border border-[#d6d9e0] bg-white p-1"
+                    />
+                    <input
+                      type="text"
+                      required
+                      value={form.swatchHex}
+                      onChange={(e) =>
+                        setForm({ ...form, swatchHex: e.target.value })
+                      }
+                      placeholder="#111215"
+                      className="min-h-[40px] w-full rounded-xl border border-[#d6d9e0] px-3 font-mono text-xs uppercase"
+                    />
+                  </div>
                 </div>
                 <div>
                   <label className="font-mono text-[10px] font-semibold text-[#5e6470] uppercase">

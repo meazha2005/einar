@@ -2,9 +2,14 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import type { RowDataPacket } from "mysql2";
-import { requireAdmin, setSessionCookie } from "@/lib/auth";
+import {
+  computePasswordFingerprint,
+  requireAdmin,
+  setSessionCookie,
+} from "@/lib/auth";
 import { ensureDatabaseReady } from "@/lib/bootstrap";
 import { executeSql, queryRows } from "@/lib/db";
+import { enforceRateLimit } from "@/lib/rateLimit";
 import { handleApiError } from "@/lib/apiHelpers";
 
 const AdminPasswordSchema = z
@@ -31,6 +36,14 @@ export async function POST(req: Request) {
   try {
     await ensureDatabaseReady();
     const admin = await requireAdmin();
+    const limited = enforceRateLimit({
+      key: `admin-pw:${admin.id}`,
+      maxRequests: 8,
+      windowMs: 15 * 60 * 1000,
+      message: "Too many password change attempts. Please wait a few minutes.",
+    });
+    if (limited) return limited;
+
     const body = await req.json();
     const data = AdminPasswordSchema.parse(body);
 
@@ -66,6 +79,7 @@ export async function POST(req: Request) {
       email: admin.email,
       name: admin.name,
       role: "admin",
+      pwdVer: computePasswordFingerprint(nextHash),
     });
 
     return NextResponse.json({

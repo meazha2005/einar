@@ -119,7 +119,8 @@ CREATE TABLE IF NOT EXISTS einar_orders (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   order_number VARCHAR(40) NOT NULL,
   invoice_number VARCHAR(40) NOT NULL,
-  user_id BIGINT UNSIGNED NOT NULL,
+  order_source ENUM('online', 'direct') NOT NULL DEFAULT 'online',
+  user_id BIGINT UNSIGNED NULL DEFAULT NULL,
   customer_name VARCHAR(120) NOT NULL,
   customer_email VARCHAR(190) NOT NULL,
   customer_phone VARCHAR(25) NOT NULL,
@@ -128,8 +129,10 @@ CREATE TABLE IF NOT EXISTS einar_orders (
   shipping_inr INT UNSIGNED NOT NULL DEFAULT 0,
   gst_inr INT UNSIGNED NOT NULL DEFAULT 0,
   total_inr INT UNSIGNED NOT NULL,
-  payment_method ENUM('razorpay') NOT NULL DEFAULT 'razorpay',
-  payment_status ENUM('pending', 'paid', 'failed', 'refunded') NOT NULL DEFAULT 'pending',
+  online_paid_inr INT UNSIGNED NOT NULL DEFAULT 0,
+  cash_paid_inr INT UNSIGNED NOT NULL DEFAULT 0,
+  payment_method ENUM('razorpay', 'online', 'cash', 'split') NOT NULL DEFAULT 'razorpay',
+  payment_status ENUM('pending', 'partial', 'paid', 'failed', 'refunded') NOT NULL DEFAULT 'pending',
   order_status ENUM('pending', 'placed', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled') NOT NULL DEFAULT 'pending',
   inventory_deducted TINYINT(1) NOT NULL DEFAULT 0,
   razorpay_order_id VARCHAR(80) DEFAULT NULL,
@@ -142,12 +145,13 @@ CREATE TABLE IF NOT EXISTS einar_orders (
   PRIMARY KEY (id),
   UNIQUE KEY uq_einar_orders_number (order_number),
   UNIQUE KEY uq_einar_orders_invoice (invoice_number),
+  KEY idx_einar_orders_source (order_source),
   KEY idx_einar_orders_user (user_id),
   KEY idx_einar_orders_status (order_status, payment_status),
   KEY idx_einar_orders_razorpay (razorpay_order_id),
   KEY idx_einar_orders_created (created_at),
   CONSTRAINT fk_einar_orders_user
-    FOREIGN KEY (user_id) REFERENCES einar_users (id) ON DELETE RESTRICT
+    FOREIGN KEY (user_id) REFERENCES einar_users (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS einar_order_items (

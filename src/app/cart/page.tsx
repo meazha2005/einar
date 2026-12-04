@@ -55,7 +55,7 @@ export default function CartPage() {
             Your shopping bag is empty
           </h2>
           <p className="mt-2 text-sm text-[#5e6470]">
-            Add our 320 GSM pure cotton t-shirts to get started.
+            Add our quality-crafted t-shirts to get started.
           </p>
           <Link
             href="/shop"
@@ -103,7 +103,7 @@ export default function CartPage() {
                         {item.name}
                       </Link>
                       <p className="mt-0.5 font-mono text-xs text-[#5e6470]">
-                        Size {item.sizeCode} • {item.colourName} • {item.gsm} GSM
+                        Size {item.sizeCode} • {item.colourName}
                       </p>
                       {item.availableStock <= 0 ? (
                         <p className="mt-0.5 font-mono text-[11px] font-semibold text-red-600">

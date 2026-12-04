@@ -69,7 +69,7 @@ export function CollectionSection({ products }: CollectionSectionProps) {
           <RevealBlock className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
             <div>
               <span className="font-mono text-[11px] font-medium tracking-[0.2em] text-[#5e6470] uppercase">
-                01 // Our T-Shirts
+                Our T-Shirts
               </span>
               <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-[#0b0c0e] sm:text-4xl lg:text-5xl">
                 THE EINAR COLLECTION
@@ -182,7 +182,7 @@ export function CollectionSection({ products }: CollectionSectionProps) {
                         <span className="rounded-full bg-white/92 px-2 py-0.5 font-mono text-[9px] font-medium tracking-wider text-[#0b0c0e] backdrop-blur-xs sm:px-2.5 sm:py-1 sm:text-[10px]">
                           <span className="sm:hidden">{product.skuCode}</span>
                           <span className="hidden sm:inline">
-                            {`${product.skuCode} // ${product.gsm} GSM`}
+                            {`${product.skuCode} // ${product.fitType}`}
                           </span>
                         </span>
 

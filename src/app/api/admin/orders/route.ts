@@ -15,15 +15,22 @@ import { handleApiError, safeParseJson } from "@/lib/apiHelpers";
 
 const UpdateOrderSchema = z.object({
   orderId: z.number().int().positive(),
-  orderStatus: z.enum([
-    "placed",
-    "confirmed",
-    "packed",
-    "shipped",
-    "delivered",
-    "cancelled",
-  ]),
-  paymentStatus: z.enum(["pending", "paid", "failed", "refunded"]).optional(),
+  orderStatus: z
+    .enum([
+      "placed",
+      "confirmed",
+      "packed",
+      "shipped",
+      "delivered",
+      "cancelled",
+    ])
+    .optional(),
+  paymentStatus: z
+    .enum(["pending", "partial", "paid", "failed", "refunded"])
+    .optional(),
+  addOnlineInr: z.number().int().min(0).max(10000000).optional(),
+  addCashInr: z.number().int().min(0).max(10000000).optional(),
+  paymentReference: z.string().trim().max(80).optional(),
 });
 
 const STOCK_CONFIRM_STATUSES = new Set([
@@ -38,23 +45,41 @@ export async function GET(req: Request) {
     await requireAdmin();
     await ensureDatabaseReady();
     const url = new URL(req.url);
+    const source = url.searchParams.get("source") || "all";
     const status = url.searchParams.get("status") || "all";
     const search = (url.searchParams.get("search") || "").trim();
 
-    // Admin console only lists orders with successful payment
-    const where: string[] = ["payment_status = 'paid'"];
-    const params: unknown[] = [];
+    // Admin console lists paid orders and partially paid direct-billing orders
+    const baseWhere: string[] = ["payment_status IN ('paid', 'partial')"];
+    const baseParams: unknown[] = [];
 
     if (status !== "all") {
-      where.push("order_status = ?");
-      params.push(status);
+      baseWhere.push("order_status = ?");
+      baseParams.push(status);
     }
     if (search) {
       const like = `%${search}%`;
-      where.push(
-        "(order_number LIKE ? OR invoice_number LIKE ? OR customer_name LIKE ? OR customer_email LIKE ?)"
+      baseWhere.push(
+        "(order_number LIKE ? OR invoice_number LIKE ? OR customer_name LIKE ? OR customer_email LIKE ? OR customer_phone LIKE ?)"
       );
-      params.push(like, like, like, like);
+      baseParams.push(like, like, like, like, like);
+    }
+
+    const baseWhereSql = `WHERE ${baseWhere.join(" AND ")}`;
+    const [summaryRow] = await queryRows<RowDataPacket>(
+      `SELECT
+         COUNT(*) AS all_count,
+         COUNT(CASE WHEN order_source = 'online' THEN 1 END) AS online_count,
+         COUNT(CASE WHEN order_source = 'direct' THEN 1 END) AS direct_count
+       FROM einar_orders ${baseWhereSql}`,
+      baseParams
+    );
+
+    const where = [...baseWhere];
+    const params = [...baseParams];
+    if (source === "online" || source === "direct") {
+      where.push("order_source = ?");
+      params.push(source);
     }
 
     const whereSql = `WHERE ${where.join(" AND ")}`;
@@ -63,7 +88,13 @@ export async function GET(req: Request) {
       params
     );
 
-    if (orders.length === 0) return NextResponse.json({ orders: [] });
+    const summary = {
+      allCount: Number(summaryRow?.all_count ?? 0),
+      onlineCount: Number(summaryRow?.online_count ?? 0),
+      directCount: Number(summaryRow?.direct_count ?? 0),
+    };
+
+    if (orders.length === 0) return NextResponse.json({ orders: [], summary });
 
     const ids = orders.map((o) => o.id);
     const placeholders = ids.map(() => "?").join(",");
@@ -81,45 +112,63 @@ export async function GET(req: Request) {
     }
 
     return NextResponse.json({
-      orders: orders.map((o) => ({
-        id: Number(o.id),
-        orderNumber: o.order_number,
-        invoiceNumber: o.invoice_number,
-        userId: Number(o.user_id),
-        customerName: o.customer_name,
-        customerEmail: o.customer_email,
-        customerPhone: o.customer_phone,
-        shippingAddress: safeParseJson(o.shipping_address_json, {
-          recipientName: o.customer_name,
-          phone: o.customer_phone,
-          line1: "",
-          city: "",
-          state: "",
-          pincode: "",
-        }),
-        subtotalInr: Number(o.subtotal_inr),
-        shippingInr: Number(o.shipping_inr),
-        gstInr: Number(o.gst_inr),
-        totalInr: Number(o.total_inr),
-        paymentStatus: o.payment_status,
-        orderStatus: o.order_status,
-        razorpayOrderId: o.razorpay_order_id,
-        razorpayPaymentId: o.razorpay_payment_id,
-        invoiceSentAt: o.invoice_sent_at
-          ? new Date(o.invoice_sent_at).toISOString()
-          : null,
-        createdAt: new Date(o.created_at).toISOString(),
-        items: (itemMap.get(Number(o.id)) ?? []).map((it) => ({
-          id: Number(it.id),
-          skuCode: it.sku_code,
-          productName: it.product_name,
-          sizeCode: it.size_code,
-          colourName: it.colour_name,
-          unitPriceInr: Number(it.unit_price_inr),
-          quantity: Number(it.quantity),
-          lineTotalInr: Number(it.line_total_inr),
-        })),
-      })),
+      summary,
+      orders: orders.map((o) => {
+        const totalInr = Number(o.total_inr);
+        const onlinePaidInr = Number(o.online_paid_inr ?? 0);
+        const cashPaidInr = Number(o.cash_paid_inr ?? 0);
+        const collected = Math.min(totalInr, onlinePaidInr + cashPaidInr);
+        const balanceDueInr =
+          o.payment_status === "paid" ? 0 : Math.max(0, totalInr - collected);
+
+        return {
+          id: Number(o.id),
+          orderNumber: o.order_number,
+          invoiceNumber: o.invoice_number,
+          orderSource: (o.order_source === "direct" ? "direct" : "online") as
+            | "online"
+            | "direct",
+          userId: o.user_id ? Number(o.user_id) : null,
+          customerName: o.customer_name,
+          customerEmail: o.customer_email,
+          customerPhone: o.customer_phone,
+          shippingAddress: safeParseJson(o.shipping_address_json, {
+            recipientName: o.customer_name,
+            phone: o.customer_phone,
+            line1: "",
+            city: "",
+            state: "",
+            pincode: "",
+          }),
+          subtotalInr: Number(o.subtotal_inr),
+          shippingInr: Number(o.shipping_inr),
+          gstInr: Number(o.gst_inr),
+          totalInr,
+          onlinePaidInr,
+          cashPaidInr,
+          balanceDueInr,
+          paymentMethod: String(o.payment_method || "razorpay"),
+          paymentStatus: o.payment_status,
+          orderStatus: o.order_status,
+          razorpayOrderId: o.razorpay_order_id,
+          razorpayPaymentId: o.razorpay_payment_id,
+          notes: o.notes ?? null,
+          invoiceSentAt: o.invoice_sent_at
+            ? new Date(o.invoice_sent_at).toISOString()
+            : null,
+          createdAt: new Date(o.created_at).toISOString(),
+          items: (itemMap.get(Number(o.id)) ?? []).map((it) => ({
+            id: Number(it.id),
+            skuCode: it.sku_code,
+            productName: it.product_name,
+            sizeCode: it.size_code,
+            colourName: it.colour_name,
+            unitPriceInr: Number(it.unit_price_inr),
+            quantity: Number(it.quantity),
+            lineTotalInr: Number(it.line_total_inr),
+          })),
+        };
+      }),
     });
   } catch (err) {
     return handleApiError(err);
@@ -153,26 +202,87 @@ export async function PATCH(req: Request) {
         [order.id]
       );
 
-      if (STOCK_CONFIRM_STATUSES.has(data.orderStatus)) {
-        await deductOrderInventoryInTx(conn, order, itemRows);
-      } else if (data.orderStatus === "cancelled") {
-        await restoreOrderInventoryInTx(conn, order, itemRows);
+      if (data.orderStatus) {
+        if (STOCK_CONFIRM_STATUSES.has(data.orderStatus)) {
+          await deductOrderInventoryInTx(conn, order, itemRows);
+        } else if (data.orderStatus === "cancelled") {
+          await restoreOrderInventoryInTx(conn, order, itemRows);
+        }
       }
 
-      if (data.paymentStatus) {
-        await conn.execute(
-          `UPDATE einar_orders SET order_status = ?, payment_status = ? WHERE id = ?`,
-          [data.orderStatus, data.paymentStatus, data.orderId]
-        );
-      } else {
-        await conn.execute(
-          `UPDATE einar_orders SET order_status = ? WHERE id = ?`,
-          [data.orderStatus, data.orderId]
-        );
+      const addOnline = data.addOnlineInr ?? 0;
+      const addCash = data.addCashInr ?? 0;
+      const totalInr = Number(order.total_inr);
+      let nextOnline = Number(order.online_paid_inr ?? 0);
+      let nextCash = Number(order.cash_paid_inr ?? 0);
+      let nextPaymentMethod = String(order.payment_method || "razorpay");
+      let nextPaymentStatus = data.paymentStatus ?? order.payment_status;
+      const nextOrderStatus = data.orderStatus ?? order.order_status;
+
+      if (addOnline > 0 || addCash > 0) {
+        if (
+          order.payment_status === "paid" &&
+          nextOnline === 0 &&
+          nextCash === 0
+        ) {
+          nextOnline = totalInr;
+        }
+        nextOnline += addOnline;
+        nextCash += addCash;
+
+        if (nextOnline + nextCash > totalInr) {
+          await conn.rollback();
+          return NextResponse.json(
+            {
+              error: `Total collected (${nextOnline + nextCash}) cannot exceed bill total (${totalInr}).`,
+            },
+            { status: 400 }
+          );
+        }
+
+        nextPaymentMethod =
+          nextOnline > 0 && nextCash > 0
+            ? "split"
+            : nextCash > 0
+              ? "cash"
+              : "online";
+        nextPaymentStatus =
+          nextOnline + nextCash >= totalInr ? "paid" : "partial";
       }
+
+      await conn.execute(
+        `UPDATE einar_orders
+         SET order_status = ?,
+             payment_status = ?,
+             payment_method = ?,
+             online_paid_inr = ?,
+             cash_paid_inr = ?,
+             razorpay_payment_id = COALESCE(?, razorpay_payment_id)
+         WHERE id = ?`,
+        [
+          nextOrderStatus,
+          nextPaymentStatus,
+          nextPaymentMethod,
+          nextOnline,
+          nextCash,
+          data.paymentReference?.trim() || null,
+          data.orderId,
+        ]
+      );
 
       await conn.commit();
-      return NextResponse.json({ ok: true });
+      return NextResponse.json({
+        ok: true,
+        orderStatus: nextOrderStatus,
+        paymentStatus: nextPaymentStatus,
+        paymentMethod: nextPaymentMethod,
+        onlinePaidInr: nextOnline,
+        cashPaidInr: nextCash,
+        balanceDueInr:
+          nextPaymentStatus === "paid"
+            ? 0
+            : Math.max(0, totalInr - (nextOnline + nextCash)),
+      });
     } catch (innerErr) {
       await conn.rollback();
       throw innerErr;

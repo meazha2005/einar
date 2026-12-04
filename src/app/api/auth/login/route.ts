@@ -4,7 +4,8 @@ import { z } from "zod";
 import type { RowDataPacket } from "mysql2";
 import { ensureDatabaseReady } from "@/lib/bootstrap";
 import { queryRows } from "@/lib/db";
-import { setSessionCookie } from "@/lib/auth";
+import { computePasswordFingerprint, setSessionCookie } from "@/lib/auth";
+import { enforceRateLimit, getClientIp } from "@/lib/rateLimit";
 import { handleApiError } from "@/lib/apiHelpers";
 
 const LoginSchema = z.object({
@@ -25,9 +26,26 @@ interface LoginUserRow extends RowDataPacket {
 export async function POST(req: Request) {
   try {
     await ensureDatabaseReady();
+    const ip = getClientIp(req);
+    const ipLimited = enforceRateLimit({
+      key: `login:ip:${ip}`,
+      maxRequests: 25,
+      windowMs: 10 * 60 * 1000,
+      message: "Too many sign-in attempts. Please wait a few minutes and try again.",
+    });
+    if (ipLimited) return ipLimited;
+
     const body = await req.json();
     const data = LoginSchema.parse(body);
     const emailLower = data.email.toLowerCase();
+
+    const acctLimited = enforceRateLimit({
+      key: `login:acct:${ip}:${emailLower}`,
+      maxRequests: 10,
+      windowMs: 10 * 60 * 1000,
+      message: "Too many sign-in attempts for this account. Please wait a few minutes.",
+    });
+    if (acctLimited) return acctLimited;
 
     const rows = await queryRows<LoginUserRow>(
       `SELECT id, name, email, phone, password_hash, role, is_active
@@ -63,6 +81,7 @@ export async function POST(req: Request) {
       email: user.email,
       name: user.name,
       role: user.role,
+      pwdVer: computePasswordFingerprint(user.password_hash),
     });
 
     return NextResponse.json({

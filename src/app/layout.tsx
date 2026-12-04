@@ -37,9 +37,9 @@ const michroma = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "EINAR™ — The One Warrior | Heavy Cotton T-Shirts India",
+  title: "EINAR™ — The One Warrior | Quality T-Shirts India",
   description:
-    "Thick 320 GSM black, grey, and white pure cotton t-shirts made in India. Clean everyday comfort and strong fit by EINAR.",
+    "Clean black, grey, and white t-shirts crafted from quality materials in India. Everyday comfort and strong fit by EINAR.",
 };
 
 export const viewport: Viewport = {

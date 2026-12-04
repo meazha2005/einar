@@ -22,7 +22,7 @@ export function PhilosophySection() {
         <RevealBlock className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
             <span className="font-mono text-[11px] font-medium tracking-[0.2em] text-[#5e6470] uppercase">
-              02 // Our Logo & Meaning
+              Our Logo & Meaning
             </span>
             <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#0b0c0e] sm:text-4xl lg:text-5xl">
               THE ONE WARRIOR STORY

@@ -4,7 +4,7 @@ import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import { requireUser } from "@/lib/auth";
 import { ensureDatabaseReady } from "@/lib/bootstrap";
 import { getPool } from "@/lib/db";
-import { calculateOrderTotals } from "@/lib/format";
+import { calculateOrderTotals, getIndianOrderDateStamp } from "@/lib/format";
 import { createGatewayClient } from "@/lib/orderPayment";
 import { handleApiError } from "@/lib/apiHelpers";
 
@@ -162,7 +162,7 @@ export async function POST(req: Request) {
       const totals = calculateOrderTotals(subtotalInr, shippingAddress.state);
 
       const now = new Date();
-      const stamp = now.toISOString().slice(0, 10).replace(/-/g, "");
+      const stamp = getIndianOrderDateStamp(now);
       const suffix = Math.floor(1000 + Math.random() * 9000);
       const orderNumber = `EIN-${stamp}-${suffix}`;
       const invoiceNumber = `INV-${orderNumber}`;

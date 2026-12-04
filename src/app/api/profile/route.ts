@@ -2,9 +2,14 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import type { RowDataPacket } from "mysql2";
-import { requireUser, setSessionCookie } from "@/lib/auth";
+import {
+  computePasswordFingerprint,
+  requireUser,
+  setSessionCookie,
+} from "@/lib/auth";
 import { ensureDatabaseReady } from "@/lib/bootstrap";
 import { executeSql, queryRows } from "@/lib/db";
+import { enforceRateLimit } from "@/lib/rateLimit";
 import { handleApiError } from "@/lib/apiHelpers";
 
 const UpdateProfileSchema = z.object({
@@ -35,7 +40,21 @@ export async function PATCH(req: Request) {
     const body = await req.json();
     const data = UpdateProfileSchema.parse(body);
 
+    const rows = await queryRows<RowDataPacket>(
+      `SELECT password_hash FROM einar_users WHERE id = ? LIMIT 1`,
+      [user.id]
+    );
+    let activePasswordHash = String(rows[0]?.password_hash || "");
+
     if (data.newPassword) {
+      const pwLimited = enforceRateLimit({
+        key: `profile-pw:user:${user.id}`,
+        maxRequests: 8,
+        windowMs: 15 * 60 * 1000,
+        message: "Too many password change attempts. Please wait a few minutes.",
+      });
+      if (pwLimited) return pwLimited;
+
       if (data.newPassword.length < 6) {
         return NextResponse.json(
           { error: "New password must be at least 6 characters." },
@@ -48,13 +67,9 @@ export async function PATCH(req: Request) {
           { status: 400 }
         );
       }
-      const rows = await queryRows<RowDataPacket>(
-        `SELECT password_hash FROM einar_users WHERE id = ? LIMIT 1`,
-        [user.id]
-      );
       const ok = await bcrypt.compare(
         data.currentPassword,
-        String(rows[0]?.password_hash || "")
+        activePasswordHash
       );
       if (!ok) {
         return NextResponse.json(
@@ -63,6 +78,7 @@ export async function PATCH(req: Request) {
         );
       }
       const nextHash = await bcrypt.hash(data.newPassword, 10);
+      activePasswordHash = nextHash;
       await executeSql(
         `UPDATE einar_users SET name = ?, phone = ?, password_hash = ? WHERE id = ?`,
         [data.name, data.phone, nextHash, user.id]
@@ -79,6 +95,7 @@ export async function PATCH(req: Request) {
       email: user.email,
       name: data.name,
       role: user.role,
+      pwdVer: computePasswordFingerprint(activePasswordHash),
     });
 
     return NextResponse.json({

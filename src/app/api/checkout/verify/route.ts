@@ -53,41 +53,66 @@ export async function POST(req: Request) {
       );
     }
 
-    // Double-check payment capture & exact amount with gateway server API
+    // Double-check payment capture & exact amount with gateway server API (fail closed on error/uncaptured)
     const { client } = createGatewayClient();
+    let payment: {
+      order_id?: string;
+      amount?: number | string;
+      currency?: string;
+      status?: string;
+    };
     try {
-      const payment = await client.payments.fetch(data.razorpay_payment_id);
-      const expectedPaise = Number(order.total_inr) * 100;
-      if (
-        payment.order_id !== data.razorpay_order_id ||
-        Number(payment.amount) !== expectedPaise ||
-        payment.currency !== "INR"
-      ) {
-        return NextResponse.json(
-          { error: "Payment amount or order validation failed." },
-          { status: 400 }
-        );
-      }
+      payment = await client.payments.fetch(data.razorpay_payment_id);
+    } catch (gwFetchErr) {
+      console.error("[Gateway payment fetch failed]", gwFetchErr);
+      return NextResponse.json(
+        {
+          error:
+            "Unable to verify payment status with gateway. Please tap Sync or Retry Order.",
+        },
+        { status: 502 }
+      );
+    }
 
-      if (payment.status === "authorized") {
-        await client.payments.capture(
+    const expectedPaise = Number(order.total_inr) * 100;
+    if (
+      payment.order_id !== data.razorpay_order_id ||
+      Number(payment.amount) !== expectedPaise ||
+      payment.currency !== "INR"
+    ) {
+      return NextResponse.json(
+        { error: "Payment amount or order validation failed." },
+        { status: 400 }
+      );
+    }
+
+    if (payment.status === "authorized") {
+      try {
+        const captured = await client.payments.capture(
           data.razorpay_payment_id,
           expectedPaise,
           "INR"
         );
-      } else if (payment.status !== "captured") {
+        if (captured.status !== "captured") {
+          return NextResponse.json(
+            {
+              error: `Payment capture returned ${captured.status}. Please retry payment.`,
+            },
+            { status: 400 }
+          );
+        }
+      } catch (capErr) {
+        console.error("[Gateway payment capture failed]", capErr);
         return NextResponse.json(
-          { error: `Payment is currently ${payment.status}. Please retry payment.` },
-          { status: 400 }
+          { error: "Payment was authorized but capture failed. Please try again." },
+          { status: 502 }
         );
       }
-    } catch (gwErr) {
-      // If cryptographic signature was valid, still allow capture check cleanly unless amount mismatched
-      const msg = gwErr instanceof Error ? gwErr.message : "";
-      if (msg.includes("validation failed")) {
-        throw gwErr;
-      }
-      console.error("[Gateway fetch warning after valid HMAC]", gwErr);
+    } else if (payment.status !== "captured") {
+      return NextResponse.json(
+        { error: `Payment is currently ${payment.status}. Please retry payment.` },
+        { status: 400 }
+      );
     }
 
     const result = await finalizePaidOrder({

@@ -4,8 +4,6 @@ import { unstable_rethrow } from "next/navigation";
 import { HeroSection } from "@/components/HeroSection";
 import { BrandTicker } from "@/components/BrandTicker";
 import { CollectionSection } from "@/components/CollectionSection";
-import { PhilosophySection } from "@/components/PhilosophySection";
-import { CraftSection } from "@/components/CraftSection";
 import { LookbookSection } from "@/components/LookbookSection";
 import { DatabaseRetryNotice } from "@/components/DatabaseRetryNotice";
 import { HomeOfferPopup } from "@/components/HomeOfferPopup";
@@ -93,8 +91,6 @@ export default function HomePage() {
         <FeaturedCollectionLoader />
       </Suspense>
 
-      <PhilosophySection />
-      <CraftSection />
       <LookbookSection />
     </main>
   );

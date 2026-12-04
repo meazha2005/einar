@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { ensureDatabaseReady } from "@/lib/bootstrap";
 import { executeSql, queryRows } from "@/lib/db";
 import { sendOrderInvoiceEmail } from "@/lib/invoice";
+import { enforceRateLimit } from "@/lib/rateLimit";
 import { handleApiError, safeParseJson } from "@/lib/apiHelpers";
 
 export async function POST(
@@ -27,12 +28,26 @@ export async function POST(
     if (!o) {
       return NextResponse.json({ error: "Order not found." }, { status: 404 });
     }
-    if (Number(o.user_id) !== user.id && user.role !== "admin") {
+    const isOwner = o.user_id !== null && Number(o.user_id) === user.id;
+    if (!isOwner && user.role !== "admin") {
       return NextResponse.json({ error: "Forbidden." }, { status: 403 });
     }
-    if (o.payment_status !== "paid") {
+    const emailLimit = enforceRateLimit({
+      key: `invoice-mail:${user.id}:${orderId}`,
+      maxRequests: 3,
+      windowMs: 10 * 60 * 1000,
+      message: "Invoice email was sent recently. Please check your inbox or wait a few minutes.",
+    });
+    if (emailLimit) return emailLimit;
+    if (o.payment_status !== "paid" && o.payment_status !== "partial") {
       return NextResponse.json(
         { error: "Invoice can only be emailed after payment confirmation." },
+        { status: 400 }
+      );
+    }
+    if (!o.customer_email || !String(o.customer_email).trim()) {
+      return NextResponse.json(
+        { error: "No email address is recorded for this order." },
         { status: 400 }
       );
     }
@@ -54,6 +69,7 @@ export async function POST(
     const res = await sendOrderInvoiceEmail({
       orderNumber: o.order_number,
       invoiceNumber: o.invoice_number,
+      orderSource: o.order_source === "direct" ? "direct" : "online",
       createdAt: new Date(o.created_at).toISOString(),
       customerName: o.customer_name,
       customerEmail: o.customer_email,
@@ -63,6 +79,9 @@ export async function POST(
       shippingInr: Number(o.shipping_inr),
       gstInr: Number(o.gst_inr),
       totalInr: Number(o.total_inr),
+      paymentMethod: o.payment_method ? String(o.payment_method) : "razorpay",
+      onlinePaidInr: Number(o.online_paid_inr ?? 0),
+      cashPaidInr: Number(o.cash_paid_inr ?? 0),
       paymentStatus: o.payment_status,
       orderStatus: o.order_status,
       razorpayPaymentId: o.razorpay_payment_id,

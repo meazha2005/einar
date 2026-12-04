@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth";
 import { ensureDatabaseReady } from "@/lib/bootstrap";
 import { getPool } from "@/lib/db";
 import { listProducts } from "@/lib/products";
+import { isSafeHttpOrPathUrl } from "@/lib/popup";
 import { handleApiError } from "@/lib/apiHelpers";
 
 const ProductCreateSchema = z.object({
@@ -33,10 +34,22 @@ const ProductCreateSchema = z.object({
     .min(1)
     .max(500)
     .refine(
-      (v) => v.startsWith("/") || /^https?:\/\/.+/i.test(v),
-      "Primary image must be a relative path or http(s) URL."
+      (v) => isSafeHttpOrPathUrl(v),
+      "Primary image must be a valid relative path or http(s) URL."
     ),
-  gallery: z.array(z.string().trim().min(1).max(500)).min(1),
+  gallery: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1)
+        .max(500)
+        .refine(
+          (v) => isSafeHttpOrPathUrl(v),
+          "Gallery URLs must be valid relative paths or http(s) URLs."
+        )
+    )
+    .min(1),
   highlights: z.array(z.string().trim().min(1)).default([]),
   sizes: z.array(z.string().trim().min(1)).min(1),
   stockBySize: z.record(z.string(), z.number().int().min(0).max(10000)).default({}),

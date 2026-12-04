@@ -17,6 +17,7 @@ import {
   Menu,
   MessageSquare,
   Package,
+  Receipt,
   ShoppingBag,
   Users,
   X,
@@ -25,9 +26,10 @@ import { useStore } from "@/components/StoreProvider";
 
 const ADMIN_LINKS = [
   { href: "/admin", label: "Sales Insights", icon: LayoutDashboard },
+  { href: "/admin/direct-billing", label: "Direct Billing", icon: Receipt },
+  { href: "/admin/orders", label: "Orders", icon: Package },
   { href: "/admin/products", label: "Products", icon: ShoppingBag },
   { href: "/admin/inventory", label: "Inventory", icon: Boxes },
-  { href: "/admin/orders", label: "Orders", icon: Package },
   { href: "/admin/customers", label: "Customers", icon: Users },
   { href: "/admin/contact", label: "Contact Enquiries", icon: MessageSquare },
   { href: "/admin/newsletter", label: "Newsletter List", icon: Mail },
@@ -185,7 +187,7 @@ function AdminMobileHeaderAndDrawer() {
             onClick={() => setSidebarOpen(false)}
             className="absolute inset-0 bg-[#0b0c0e]/45"
           />
-          <aside className="relative z-10 flex h-full w-72 flex-col justify-between bg-white p-5">
+          <aside className="relative z-10 flex h-full w-72 flex-col justify-between overflow-y-auto bg-white p-5">
             <div>
               <div className="flex items-center justify-between border-b border-[#eceef1] pb-4">
                 <span className="font-display text-sm font-bold tracking-widest">

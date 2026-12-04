@@ -130,7 +130,7 @@ function QuickViewBody({
       <div className="flex flex-col justify-between p-5 sm:col-span-6 sm:p-7">
         <div>
           <span className="font-mono text-[11px] font-medium tracking-[0.18em] text-[#5e6470] uppercase">
-            {`${product.skuCode} // ${product.gsm} GSM // ${product.fitType}`}
+            {`${product.skuCode} // ${product.fitType}`}
           </span>
           <h3 className="mt-2 font-display text-2xl font-bold tracking-tight text-[#0b0c0e]">
             {product.name}

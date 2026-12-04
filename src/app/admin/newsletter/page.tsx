@@ -3,6 +3,10 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Check, Copy, Download, Mail, Search, Trash2 } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
+import {
+  formatIndianDateTime,
+  getIndianOrderDateStamp,
+} from "@/lib/format";
 
 interface SubscriberRow {
   id: number;
@@ -80,9 +84,9 @@ export default function AdminNewsletterPage() {
     const rows = subscribers
       .map(
         (s) =>
-          `${s.id},"${s.email.replace(/"/g, '""')}","${new Date(
+          `${s.id},"${s.email.replace(/"/g, '""')}","${formatIndianDateTime(
             s.createdAt
-          ).toISOString()}"`
+          )} IST"`
       )
       .join("\n");
     const blob = new Blob([header + rows], {
@@ -90,10 +94,9 @@ export default function AdminNewsletterPage() {
     });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
+    const stamp = getIndianOrderDateStamp();
     a.href = url;
-    a.download = `einar-newsletter-subscribers-${new Date()
-      .toISOString()
-      .slice(0, 10)}.csv`;
+    a.download = `einar-newsletter-subscribers-${stamp.slice(0, 4)}-${stamp.slice(4, 6)}-${stamp.slice(6, 8)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -181,10 +184,7 @@ export default function AdminNewsletterPage() {
                       {row.email}
                     </td>
                     <td className="px-5 py-3.5 font-mono text-xs text-[#5e6470]">
-                      {new Date(row.createdAt).toLocaleString("en-IN", {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })}
+                      {formatIndianDateTime(row.createdAt)} IST
                     </td>
                     <td className="px-5 py-3.5">
                       <div className="flex justify-end gap-2">

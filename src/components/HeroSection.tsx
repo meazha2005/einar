@@ -18,21 +18,21 @@ const HERO_SLIDES: HeroSlide[] = [
   {
     id: "obsidian",
     src: "/images/hero-warrior-tee.jpg",
-    alt: "Model wearing EINAR Obsidian Black 320 GSM heavyweight boxy t-shirt",
+    alt: "Model wearing EINAR Obsidian Black heavyweight boxy t-shirt",
     objectPosition: "object-[62%_12%] sm:object-[center_10%]",
     label: "01 // Obsidian",
   },
   {
     id: "charcoal",
     src: "/images/lookbook-warrior-stance.jpg",
-    alt: "Model wearing EINAR Washed Charcoal 320 GSM heavyweight t-shirt",
+    alt: "Model wearing EINAR Washed Charcoal heavyweight t-shirt",
     objectPosition: "object-[60%_15%] sm:object-[center_14%]",
     label: "02 // Charcoal",
   },
   {
     id: "chalk",
     src: "/images/hero-chalk-editorial.jpg",
-    alt: "Model wearing EINAR Chalk White 320 GSM boxy t-shirt",
+    alt: "Model wearing EINAR Chalk White boxy t-shirt",
     objectPosition: "object-[76%_12%] sm:object-[72%_12%]",
     label: "03 // Chalk",
   },
@@ -130,11 +130,11 @@ export function HeroSection() {
             }}
             className="mt-3 font-display text-[clamp(1.95rem,5.8vw,4.5rem)] font-bold leading-[0.95] tracking-[-0.03em] text-[#0b0c0e] sm:mt-4"
           >
-            BUILT IN
+            CRAFTED IN
             <br />
-            <span className="text-[#454a54]">HEAVY PURE</span>
+            <span className="text-[#454a54]">QUALITY</span>
             <br />
-            COTTON.
+            MATERIALS.
           </motion.h1>
 
           {/* Concise Brand Narrative in Simple Indian English */}
@@ -150,8 +150,8 @@ export function HeroSection() {
           >
             Made only in clean black, grey, and white shades.{" "}
             <strong className="font-semibold text-[#0b0c0e]">EINAR™</strong>{" "}
-            brings you thick 320 GSM combed Indian cotton t-shirts with a strong
-            fit inspired by <span className="italic">The One Warrior</span>.
+            brings you t-shirts crafted from quality materials with a strong fit
+            inspired by <span className="italic">The One Warrior</span>.
           </motion.p>
 
           {/* Primary & Secondary CTAs */}
@@ -175,10 +175,10 @@ export function HeroSection() {
 
             <button
               type="button"
-              onClick={() => scrollToSection("craft")}
+              onClick={() => scrollToSection("lookbook")}
               className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-[#c8cdd5] bg-white/90 px-6 py-2.5 text-xs font-semibold tracking-[0.14em] text-[#0b0c0e] uppercase backdrop-blur-xs transition-colors hover:border-[#0b0c0e] hover:bg-white sm:min-h-[48px] sm:w-auto"
             >
-              <span>Fabric Quality</span>
+              <span>Size Guide</span>
             </button>
           </motion.div>
 
@@ -199,19 +199,19 @@ export function HeroSection() {
                   Fabric
                 </span>
               </div>
-              <p className="mt-0.5 font-display text-xs font-bold text-[#0b0c0e] sm:mt-1 sm:text-lg">
-                320 GSM
+              <p className="mt-0.5 font-display text-xs font-bold text-[#0b0c0e] sm:mt-1 sm:text-base">
+                Quality Materials
               </p>
             </div>
             <div className="rounded-xl border border-[#dfe2e7]/80 bg-white/90 px-2.5 py-2 backdrop-blur-xs sm:px-3.5 sm:py-3">
               <div className="flex items-center gap-1 text-[#5e6470]">
                 <ShieldCheck className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
                 <span className="truncate font-mono text-[9px] uppercase sm:text-[10px]">
-                  Neck
+                  Finish
                 </span>
               </div>
-              <p className="mt-0.5 font-display text-xs font-bold text-[#0b0c0e] sm:mt-1 sm:text-lg">
-                2.4 cm Rib
+              <p className="mt-0.5 font-display text-xs font-bold text-[#0b0c0e] sm:mt-1 sm:text-base">
+                High Quality
               </p>
             </div>
             <div className="rounded-xl border border-[#dfe2e7]/80 bg-white/90 px-2.5 py-2 backdrop-blur-xs sm:px-3.5 sm:py-3">
@@ -221,7 +221,7 @@ export function HeroSection() {
                   Shipping
                 </span>
               </div>
-              <p className="mt-0.5 font-display text-xs font-bold text-[#0b0c0e] sm:mt-1 sm:text-lg">
+              <p className="mt-0.5 font-display text-xs font-bold text-[#0b0c0e] sm:mt-1 sm:text-base">
                 All India
               </p>
             </div>

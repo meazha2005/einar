@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { getSessionSecret } from "./env";
@@ -12,6 +13,15 @@ export interface SessionPayload {
   email: string;
   name: string;
   role: "customer" | "admin";
+  pwdVer?: string;
+}
+
+export function computePasswordFingerprint(passwordHash: string): string {
+  return crypto
+    .createHash("sha256")
+    .update(passwordHash)
+    .digest("hex")
+    .slice(0, 16);
 }
 
 export interface AuthUser {
@@ -30,6 +40,7 @@ export async function signSessionToken(payload: SessionPayload): Promise<string>
     email: payload.email,
     name: payload.name,
     role: payload.role,
+    ...(payload.pwdVer ? { pwdVer: payload.pwdVer } : {}),
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
@@ -54,6 +65,7 @@ export async function verifySessionToken(
       email: payload.email,
       name: typeof payload.name === "string" ? payload.name : "",
       role: payload.role,
+      pwdVer: typeof payload.pwdVer === "string" ? payload.pwdVer : undefined,
     };
   } catch {
     return null;
@@ -97,13 +109,14 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     name: string;
     email: string;
     phone: string | null;
+    password_hash: string;
     role: "customer" | "admin";
     is_active: number;
     created_at: Date;
   }
 
   const rows = await queryRows<UserRow>(
-    `SELECT id, name, email, phone, role, is_active, created_at
+    `SELECT id, name, email, phone, password_hash, role, is_active, created_at
      FROM einar_users
      WHERE id = ? LIMIT 1`,
     [session.userId]
@@ -111,6 +124,13 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
 
   const row = rows[0];
   if (!row || !row.is_active) return null;
+
+  if (
+    !session.pwdVer ||
+    computePasswordFingerprint(row.password_hash) !== session.pwdVer
+  ) {
+    return null;
+  }
 
   return {
     id: Number(row.id),

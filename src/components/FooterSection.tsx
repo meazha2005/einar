@@ -63,7 +63,7 @@ export function FooterSection() {
         <div className="mx-auto max-w-4xl px-4 text-center sm:px-6">
           <RevealBlock>
             <span className="font-mono text-[11px] font-medium tracking-[0.2em] text-[#5e6470] uppercase">
-              05 // Early Updates
+              Early Updates
             </span>
             <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#0b0c0e] sm:text-4xl">
               GET UPDATES ON NEW DROPS
@@ -132,8 +132,8 @@ export function FooterSection() {
                 className="h-24 w-auto object-contain sm:h-28"
               />
               <p className="mt-4 max-w-xs text-xs leading-relaxed text-[#9ea3ab]">
-                Thick 320 GSM pure cotton t-shirts in black, grey, and white —
-                crafted for daily comfort and strength.
+                Crafted from quality materials in clean black, grey, and white —
+                made for daily comfort and strength.
               </p>
             </div>
 
@@ -209,16 +209,6 @@ export function FooterSection() {
                 </p>
                 <ul className="mt-3 space-y-2.5 text-xs text-[#d1d5db]">
                   <li>
-                    <Link href="/#ethos" className="hover:text-white">
-                      Our Story
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href="/#craft" className="hover:text-white">
-                      Fabric Quality
-                    </Link>
-                  </li>
-                  <li>
                     <Link href="/#lookbook" className="hover:text-white">
                       Size Guide
                     </Link>
@@ -268,7 +258,7 @@ export function FooterSection() {
                 ZTOI TECH
               </a>
             </p>
-            <p>THE ONE WARRIOR • PURE COTTON T-SHIRTS</p>
+            <p>THE ONE WARRIOR • QUALITY T-SHIRTS</p>
           </div>
         </div>
       </div>

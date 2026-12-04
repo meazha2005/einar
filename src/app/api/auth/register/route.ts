@@ -4,7 +4,8 @@ import { z } from "zod";
 import type { RowDataPacket } from "mysql2";
 import { ensureDatabaseReady } from "@/lib/bootstrap";
 import { executeSql, queryRows } from "@/lib/db";
-import { setSessionCookie } from "@/lib/auth";
+import { computePasswordFingerprint, setSessionCookie } from "@/lib/auth";
+import { enforceRateLimit, getClientIp } from "@/lib/rateLimit";
 import { handleApiError } from "@/lib/apiHelpers";
 
 const RegisterSchema = z.object({
@@ -24,6 +25,15 @@ const RegisterSchema = z.object({
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const limited = enforceRateLimit({
+      key: `register:ip:${ip}`,
+      maxRequests: 8,
+      windowMs: 15 * 60 * 1000,
+      message: "Too many registration attempts. Please try again later.",
+    });
+    if (limited) return limited;
+
     await ensureDatabaseReady();
     const body = await req.json();
     const data = RegisterSchema.parse(body);
@@ -53,6 +63,7 @@ export async function POST(req: Request) {
       email: emailLower,
       name: data.name,
       role: "customer",
+      pwdVer: computePasswordFingerprint(passwordHash),
     });
 
     return NextResponse.json(

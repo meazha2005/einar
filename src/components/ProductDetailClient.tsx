@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Heart,
   Plus,
   ShieldCheck,
@@ -29,7 +31,31 @@ export function ProductDetailClient({
 
   const gallery =
     product.gallery.length > 0 ? product.gallery : [product.primaryImage];
-  const [activeImage, setActiveImage] = useState(gallery[0]);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [interactionTick, setInteractionTick] = useState(0);
+
+  const goToPrevImage = useCallback(() => {
+    setActiveIndex((prev) => (prev - 1 + gallery.length) % gallery.length);
+    setInteractionTick((t) => t + 1);
+  }, [gallery.length]);
+
+  const goToNextImage = useCallback(() => {
+    setActiveIndex((prev) => (prev + 1) % gallery.length);
+    setInteractionTick((t) => t + 1);
+  }, [gallery.length]);
+
+  const selectImageIndex = useCallback((idx: number) => {
+    setActiveIndex(idx);
+    setInteractionTick((t) => t + 1);
+  }, []);
+
+  useEffect(() => {
+    if (gallery.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % gallery.length);
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [gallery.length, interactionTick]);
 
   const firstInStock =
     product.inventory.find((i) => i.stockQty > 0)?.sizeCode ??
@@ -86,37 +112,74 @@ export function ProductDetailClient({
         {/* Left: Studio Gallery */}
         <div className="lg:col-span-6">
           <div className="relative aspect-[3/4] overflow-hidden rounded-3xl border border-[#dfe2e7] bg-[#eceef1]">
-            <Image
-              src={activeImage}
-              alt={product.name}
-              fill
-              priority
-              sizes="(max-width: 1023px) 100vw, 50vw"
-              className="object-cover"
-            />
+            <div
+              className="flex h-full w-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              style={{ transform: `translateX(-${activeIndex * 100}%)` }}
+            >
+              {gallery.map((imgUrl, idx) => (
+                <div
+                  key={`${imgUrl}-${idx}`}
+                  className="relative h-full w-full shrink-0"
+                >
+                  <Image
+                    src={imgUrl}
+                    alt={`${product.name} image ${idx + 1}`}
+                    fill
+                    priority={idx === 0}
+                    sizes="(max-width: 1023px) 100vw, 50vw"
+                    className="object-cover"
+                  />
+                </div>
+              ))}
+            </div>
+
             {product.badge && (
-              <span className="absolute top-4 left-4 rounded-full bg-[#0d0e11] px-3 py-1 font-mono text-[11px] font-medium tracking-wider text-white uppercase">
+              <span className="pointer-events-none absolute top-4 left-4 z-10 rounded-full bg-[#0d0e11] px-3 py-1 font-mono text-[11px] font-medium tracking-wider text-white uppercase">
                 {product.badge}
               </span>
+            )}
+
+            {gallery.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={goToPrevImage}
+                  aria-label="Previous image"
+                  className="absolute top-1/2 left-3 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#d6d9e0] bg-white/90 text-[#0b0c0e] shadow-md backdrop-blur-xs transition-all hover:bg-[#0d0e11] hover:text-white active:scale-95 sm:left-4 sm:h-11 sm:w-11"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={goToNextImage}
+                  aria-label="Next image"
+                  className="absolute top-1/2 right-3 z-10 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-[#d6d9e0] bg-white/90 text-[#0b0c0e] shadow-md backdrop-blur-xs transition-all hover:bg-[#0d0e11] hover:text-white active:scale-95 sm:right-4 sm:h-11 sm:w-11"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
+                <span className="pointer-events-none absolute right-3 bottom-3 z-10 rounded-full bg-[#0d0e11]/75 px-2.5 py-1 font-mono text-[10px] font-medium text-white backdrop-blur-xs sm:right-4 sm:bottom-4">
+                  {activeIndex + 1} / {gallery.length}
+                </span>
+              </>
             )}
           </div>
 
           {gallery.length > 1 && (
             <div className="mt-3 grid grid-cols-4 gap-2.5">
-              {gallery.map((imgUrl) => (
+              {gallery.map((imgUrl, idx) => (
                 <button
-                  key={imgUrl}
+                  key={`${imgUrl}-thumb-${idx}`}
                   type="button"
-                  onClick={() => setActiveImage(imgUrl)}
+                  onClick={() => selectImageIndex(idx)}
                   className={`relative aspect-[3/4] overflow-hidden rounded-xl border transition-all ${
-                    activeImage === imgUrl
+                    activeIndex === idx
                       ? "border-[#0b0c0e] ring-2 ring-[#0b0c0e]/15"
                       : "border-[#dfe2e7] opacity-75 hover:opacity-100"
                   }`}
                 >
                   <Image
                     src={imgUrl}
-                    alt={`${product.name} thumbnail`}
+                    alt={`${product.name} thumbnail ${idx + 1}`}
                     fill
                     sizes="120px"
                     className="object-cover"
@@ -135,7 +198,7 @@ export function ProductDetailClient({
               <span>•</span>
               <span>{product.collectionName}</span>
               <span>•</span>
-              <span>{product.gsm} GSM</span>
+              <span>{product.fitType}</span>
             </div>
 
             <h1 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#0b0c0e] sm:text-4xl">

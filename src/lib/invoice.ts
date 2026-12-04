@@ -1,6 +1,10 @@
 import nodemailer from "nodemailer";
 import { getSmtpConfig } from "./env";
-import { formatInr } from "./format";
+import {
+  formatIndianDateTime,
+  formatInr,
+  formatOrderPaymentBreakdown,
+} from "./format";
 
 export interface InvoiceItemData {
   skuCode: string;
@@ -25,6 +29,7 @@ export interface InvoiceAddressData {
 export interface InvoiceOrderData {
   orderNumber: string;
   invoiceNumber: string;
+  orderSource?: "online" | "direct";
   createdAt: string;
   customerName: string;
   customerEmail: string;
@@ -34,6 +39,9 @@ export interface InvoiceOrderData {
   shippingInr: number;
   gstInr: number;
   totalInr: number;
+  paymentMethod?: string | null;
+  onlinePaidInr?: number;
+  cashPaidInr?: number;
   paymentStatus: string;
   orderStatus: string;
   razorpayPaymentId?: string | null;
@@ -41,10 +49,22 @@ export interface InvoiceOrderData {
 }
 
 export function buildInvoiceHtml(order: InvoiceOrderData): string {
-  const dateFormatted = new Date(order.createdAt).toLocaleString("en-IN", {
-    dateStyle: "medium",
-    timeStyle: "short",
+  const dateFormatted = `${formatIndianDateTime(order.createdAt)} IST`;
+  const paymentInfo = formatOrderPaymentBreakdown({
+    paymentMethod: order.paymentMethod,
+    paymentStatus: order.paymentStatus,
+    totalInr: order.totalInr,
+    onlinePaidInr: order.onlinePaidInr,
+    cashPaidInr: order.cashPaidInr,
   });
+  const cityState = [order.address.city?.trim(), order.address.state?.trim()]
+    .filter(Boolean)
+    .join(", ");
+  const pin = order.address.pincode?.trim();
+  const locationLine =
+    cityState && pin ? `${cityState} — ${pin}` : cityState || pin || "";
+  const channelLabel =
+    order.orderSource === "direct" ? "Direct Billing" : "Online Order";
 
   const itemRowsHtml = order.items
     .map(
@@ -73,7 +93,7 @@ export function buildInvoiceHtml(order: InvoiceOrderData): string {
     <div style="background:#0d0e11;color:#ffffff;padding:24px 28px;display:flex;justify-content:space-between;align-items:center;">
       <div>
         <div style="font-size:22px;font-weight:700;letter-spacing:0.25em;">EINAR™</div>
-        <div style="font-size:10px;letter-spacing:0.2em;color:#9ea3ab;margin-top:4px;">THE ONE WARRIOR • PURE COTTON TEES INDIA</div>
+        <div style="font-size:10px;letter-spacing:0.2em;color:#9ea3ab;margin-top:4px;">THE ONE WARRIOR • QUALITY TEES INDIA</div>
       </div>
       <div style="text-align:right;">
         <div style="font-size:11px;letter-spacing:0.14em;color:#9ea3ab;text-transform:uppercase;">Order Invoice</div>
@@ -88,18 +108,19 @@ export function buildInvoiceHtml(order: InvoiceOrderData): string {
             <div style="font-size:10px;letter-spacing:0.14em;color:#5e6470;text-transform:uppercase;margin-bottom:6px;">Billed & Shipped To</div>
             <div style="font-size:14px;font-weight:700;color:#0b0c0e;">${escapeHtml(order.address.recipientName)}</div>
             <div style="font-size:13px;color:#454a54;line-height:1.5;margin-top:4px;">
-              ${escapeHtml(order.address.line1)}<br/>
+              ${order.address.line1 ? `${escapeHtml(order.address.line1)}<br/>` : ""}
               ${order.address.line2 ? `${escapeHtml(order.address.line2)}<br/>` : ""}
-              ${escapeHtml(order.address.city)}, ${escapeHtml(order.address.state)} — ${escapeHtml(order.address.pincode)}<br/>
+              ${locationLine ? `${escapeHtml(locationLine)}<br/>` : ""}
               Phone: ${escapeHtml(order.address.phone)}
             </div>
           </td>
           <td style="vertical-align:top;width:50%;text-align:right;">
             <div style="font-size:10px;letter-spacing:0.14em;color:#5e6470;text-transform:uppercase;margin-bottom:6px;">Order Summary</div>
             <div style="font-size:13px;color:#262930;line-height:1.7;">
-              Order ID: <strong>${escapeHtml(order.orderNumber)}</strong><br/>
+              Order ID: <strong>${escapeHtml(order.orderNumber)}</strong> (${escapeHtml(channelLabel)})<br/>
               Date: ${escapeHtml(dateFormatted)}<br/>
-              Payment: <strong style="text-transform:uppercase;">${escapeHtml(order.paymentStatus)}</strong><br/>
+              Payment: <strong style="text-transform:uppercase;">${escapeHtml(order.paymentStatus)}</strong> (${escapeHtml(paymentInfo.methodLabel)})<br/>
+              ${paymentInfo.splitLabel ? `${escapeHtml(paymentInfo.splitLabel)}<br/>` : ""}
               ${order.razorpayPaymentId ? `Txn ID: ${escapeHtml(order.razorpayPaymentId)}` : ""}
             </div>
           </td>
@@ -134,9 +155,21 @@ export function buildInvoiceHtml(order: InvoiceOrderData): string {
                 <td style="padding:5px 0;text-align:right;color:#262930;">${order.shippingInr === 0 ? "FREE" : formatInr(order.shippingInr)}</td>
               </tr>
               <tr>
-                <td style="padding:10px 0 0;border-top:1px solid #0b0c0e;font-size:15px;font-weight:700;color:#0b0c0e;">Total Paid</td>
+                <td style="padding:10px 0 0;border-top:1px solid #0b0c0e;font-size:15px;font-weight:700;color:#0b0c0e;">${paymentInfo.balanceDueInr > 0 ? "Total Bill" : "Total Paid"}</td>
                 <td style="padding:10px 0 0;border-top:1px solid #0b0c0e;text-align:right;font-size:16px;font-weight:700;color:#0b0c0e;">${formatInr(order.totalInr)}</td>
               </tr>
+              ${
+                paymentInfo.balanceDueInr > 0
+                  ? `<tr>
+                <td style="padding:5px 0;color:#5e6470;">Amount Collected</td>
+                <td style="padding:5px 0;text-align:right;font-weight:600;color:#262930;">${formatInr(paymentInfo.collectedInr)}</td>
+              </tr>
+              <tr>
+                <td style="padding:5px 0;color:#b45309;font-weight:700;">Balance Due</td>
+                <td style="padding:5px 0;text-align:right;color:#b45309;font-weight:700;">${formatInr(paymentInfo.balanceDueInr)}</td>
+              </tr>`
+                  : ""
+              }
             </table>
           </td>
         </tr>

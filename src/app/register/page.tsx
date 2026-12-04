@@ -6,11 +6,12 @@ import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Lock, Mail, Phone, User } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
+import { getSafeRedirectPath } from "@/lib/format";
 
 function RegisterFormInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get("redirect") || "/";
+  const redirectTo = getSafeRedirectPath(searchParams.get("redirect"));
   const { refreshAuthAndData } = useStore();
 
   const [name, setName] = useState("");

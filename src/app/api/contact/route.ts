@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { ensureDatabaseReady } from "@/lib/bootstrap";
 import { executeSql } from "@/lib/db";
+import { enforceRateLimit, getClientIp } from "@/lib/rateLimit";
 import { handleApiError } from "@/lib/apiHelpers";
 
 const ContactSubmitSchema = z.object({
@@ -22,6 +23,15 @@ const ContactSubmitSchema = z.object({
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const limited = enforceRateLimit({
+      key: `contact:ip:${ip}`,
+      maxRequests: 6,
+      windowMs: 10 * 60 * 1000,
+      message: "Too many messages sent. Please wait a few minutes before sending another.",
+    });
+    if (limited) return limited;
+
     await ensureDatabaseReady();
     const body = await req.json();
     const data = ContactSubmitSchema.parse(body);

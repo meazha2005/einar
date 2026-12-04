@@ -11,13 +11,22 @@ export async function GET() {
     await ensureDatabaseReady();
 
     // 1. Sales KPIs (IST +05:30 normalized via UTC_TIMESTAMP + 330m; timezone-table safe)
+    const collectedExpr = `CASE WHEN payment_status = 'paid' THEN total_inr WHEN payment_status = 'partial' THEN LEAST(total_inr, online_paid_inr + cash_paid_inr) ELSE 0 END`;
+
     const [salesKpi] = await queryRows<RowDataPacket>(
       `SELECT
-        COALESCE(SUM(CASE WHEN payment_status = 'paid' THEN total_inr ELSE 0 END), 0) AS total_revenue_inr,
-        COUNT(CASE WHEN payment_status = 'paid' THEN 1 END) AS paid_orders,
+        COALESCE(SUM(${collectedExpr}), 0) AS total_revenue_inr,
+        COUNT(CASE WHEN payment_status IN ('paid', 'partial') THEN 1 END) AS paid_orders,
         COUNT(CASE WHEN payment_status = 'pending' THEN 1 END) AS pending_orders,
-        COUNT(CASE WHEN payment_status = 'paid' AND order_status = 'delivered' THEN 1 END) AS delivered_orders,
-        COALESCE(SUM(CASE WHEN payment_status = 'paid' AND DATE(DATE_ADD(created_at, INTERVAL 330 MINUTE)) = DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 330 MINUTE)) THEN total_inr ELSE 0 END), 0) AS today_revenue_inr
+        COUNT(CASE WHEN payment_status IN ('paid', 'partial') AND order_status = 'delivered' THEN 1 END) AS delivered_orders,
+        COALESCE(SUM(CASE WHEN payment_status IN ('paid', 'partial') AND DATE(DATE_ADD(created_at, INTERVAL 330 MINUTE)) = DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 330 MINUTE)) THEN ${collectedExpr} ELSE 0 END), 0) AS today_revenue_inr,
+        COUNT(CASE WHEN payment_status IN ('paid', 'partial') AND order_source = 'online' THEN 1 END) AS online_orders_count,
+        COALESCE(SUM(CASE WHEN payment_status IN ('paid', 'partial') AND order_source = 'online' THEN ${collectedExpr} ELSE 0 END), 0) AS online_orders_revenue_inr,
+        COUNT(CASE WHEN payment_status IN ('paid', 'partial') AND order_source = 'direct' THEN 1 END) AS direct_orders_count,
+        COALESCE(SUM(CASE WHEN payment_status IN ('paid', 'partial') AND order_source = 'direct' THEN ${collectedExpr} ELSE 0 END), 0) AS direct_orders_revenue_inr,
+        COALESCE(SUM(CASE WHEN payment_status IN ('paid', 'partial') THEN CASE WHEN online_paid_inr = 0 AND cash_paid_inr = 0 AND payment_status = 'paid' THEN total_inr ELSE online_paid_inr END ELSE 0 END), 0) AS online_collection_inr,
+        COALESCE(SUM(CASE WHEN payment_status IN ('paid', 'partial') THEN cash_paid_inr ELSE 0 END), 0) AS cash_collection_inr,
+        COALESCE(SUM(CASE WHEN payment_status = 'partial' THEN GREATEST(0, total_inr - (online_paid_inr + cash_paid_inr)) ELSE 0 END), 0) AS pending_partial_balance_inr
        FROM einar_orders`
     );
 
@@ -25,7 +34,7 @@ export async function GET() {
       `SELECT COALESCE(SUM(oi.quantity), 0) AS units_sold
        FROM einar_order_items oi
        JOIN einar_orders o ON o.id = oi.order_id
-       WHERE o.payment_status = 'paid'`
+       WHERE o.payment_status IN ('paid', 'partial')`
     );
 
     const [customerCountRow] = await queryRows<RowDataPacket>(
@@ -36,32 +45,32 @@ export async function GET() {
       `SELECT COUNT(*) AS subscriber_count FROM einar_newsletter_subscribers`
     );
 
-    // 2. Daily Revenue (last 14 IST days — paid orders only)
+    // 2. Daily Revenue (last 14 IST days — collected sales across online & direct orders)
     const dailySales = await queryRows<RowDataPacket>(
       `SELECT DATE_FORMAT(DATE_ADD(created_at, INTERVAL 330 MINUTE), '%Y-%m-%d') AS day,
               COUNT(*) AS orders,
-              COALESCE(SUM(total_inr), 0) AS revenue_inr
+              COALESCE(SUM(${collectedExpr}), 0) AS revenue_inr
        FROM einar_orders
-       WHERE payment_status = 'paid'
+       WHERE payment_status IN ('paid', 'partial')
          AND DATE(DATE_ADD(created_at, INTERVAL 330 MINUTE)) >= DATE_SUB(DATE(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 330 MINUTE)), INTERVAL 14 DAY)
        GROUP BY DATE_FORMAT(DATE_ADD(created_at, INTERVAL 330 MINUTE), '%Y-%m-%d')
        ORDER BY day ASC`
     );
 
-    // 3. Top Selling Products (paid orders only)
+    // 3. Top Selling Products (paid + partial direct orders)
     const topProducts = await queryRows<RowDataPacket>(
       `SELECT oi.product_id, oi.sku_code, oi.product_name,
               COALESCE(SUM(oi.quantity), 0) AS units_sold,
               COALESCE(SUM(oi.line_total_inr), 0) AS revenue_inr
        FROM einar_order_items oi
        JOIN einar_orders o ON o.id = oi.order_id
-       WHERE o.payment_status = 'paid'
+       WHERE o.payment_status IN ('paid', 'partial')
        GROUP BY oi.product_id, oi.sku_code, oi.product_name
        ORDER BY units_sold DESC, revenue_inr DESC
        LIMIT 6`
     );
 
-    // 4. Category Revenue Breakdown (paid orders only)
+    // 4. Category Revenue Breakdown (paid + partial direct orders)
     const categorySales = await queryRows<RowDataPacket>(
       `SELECT cats.category,
               COALESCE(SUM(paid_items.quantity), 0) AS units,
@@ -72,7 +81,7 @@ export async function GET() {
          FROM einar_order_items oi
          JOIN einar_products p ON p.id = oi.product_id
          JOIN einar_orders o ON o.id = oi.order_id
-         WHERE o.payment_status = 'paid'
+         WHERE o.payment_status IN ('paid', 'partial')
        ) paid_items ON paid_items.category = cats.category
        GROUP BY cats.category
        ORDER BY revenue_inr DESC, cats.category ASC`
@@ -149,6 +158,13 @@ export async function GET() {
         unitsSold: Number(unitsSoldRow?.units_sold ?? 0),
         customerCount: Number(customerCountRow?.customer_count ?? 0),
         subscriberCount: Number(subscriberCountRow?.subscriber_count ?? 0),
+        onlineOrdersCount: Number(salesKpi?.online_orders_count ?? 0),
+        onlineOrdersRevenueInr: Number(salesKpi?.online_orders_revenue_inr ?? 0),
+        directOrdersCount: Number(salesKpi?.direct_orders_count ?? 0),
+        directOrdersRevenueInr: Number(salesKpi?.direct_orders_revenue_inr ?? 0),
+        onlineCollectionInr: Number(salesKpi?.online_collection_inr ?? 0),
+        cashCollectionInr: Number(salesKpi?.cash_collection_inr ?? 0),
+        pendingPartialBalanceInr: Number(salesKpi?.pending_partial_balance_inr ?? 0),
       },
       inventory: {
         totalUnits: Number(stockRow?.total_units ?? 0),

@@ -69,45 +69,61 @@ export async function GET() {
       itemMap.set(oid, list);
     }
 
-    const formatted = orders.map((o) => ({
-      id: Number(o.id),
-      orderNumber: o.order_number,
-      invoiceNumber: o.invoice_number,
-      customerName: o.customer_name,
-      customerEmail: o.customer_email,
-      customerPhone: o.customer_phone,
-      shippingAddress: safeParseJson(o.shipping_address_json, {
-        recipientName: o.customer_name,
-        phone: o.customer_phone,
-        line1: "",
-        city: "",
-        state: "",
-        pincode: "",
-      }),
-      subtotalInr: Number(o.subtotal_inr),
-      shippingInr: Number(o.shipping_inr),
-      gstInr: Number(o.gst_inr),
-      totalInr: Number(o.total_inr),
-      paymentStatus: o.payment_status,
-      orderStatus: o.payment_status === "pending" ? "pending" : o.order_status,
-      razorpayPaymentId: o.razorpay_payment_id,
-      invoiceSentAt: o.invoice_sent_at
-        ? new Date(o.invoice_sent_at).toISOString()
-        : null,
-      createdAt: new Date(o.created_at).toISOString(),
-      items: (itemMap.get(Number(o.id)) ?? []).map((it) => ({
-        id: Number(it.id),
-        productId: Number(it.product_id),
-        skuCode: it.sku_code,
-        productName: it.product_name,
-        productImage: it.product_image,
-        sizeCode: it.size_code,
-        colourName: it.colour_name,
-        unitPriceInr: Number(it.unit_price_inr),
-        quantity: Number(it.quantity),
-        lineTotalInr: Number(it.line_total_inr),
-      })),
-    }));
+    const formatted = orders.map((o) => {
+      const totalInr = Number(o.total_inr);
+      const onlinePaidInr = Number(o.online_paid_inr ?? 0);
+      const cashPaidInr = Number(o.cash_paid_inr ?? 0);
+      const collected = Math.min(totalInr, onlinePaidInr + cashPaidInr);
+      const balanceDueInr =
+        o.payment_status === "paid" ? 0 : Math.max(0, totalInr - collected);
+
+      return {
+        id: Number(o.id),
+        orderNumber: o.order_number,
+        invoiceNumber: o.invoice_number,
+        orderSource: (o.order_source === "direct" ? "direct" : "online") as
+          | "online"
+          | "direct",
+        customerName: o.customer_name,
+        customerEmail: o.customer_email,
+        customerPhone: o.customer_phone,
+        shippingAddress: safeParseJson(o.shipping_address_json, {
+          recipientName: o.customer_name,
+          phone: o.customer_phone,
+          line1: "",
+          city: "",
+          state: "",
+          pincode: "",
+        }),
+        subtotalInr: Number(o.subtotal_inr),
+        shippingInr: Number(o.shipping_inr),
+        gstInr: Number(o.gst_inr),
+        totalInr,
+        onlinePaidInr,
+        cashPaidInr,
+        balanceDueInr,
+        paymentMethod: String(o.payment_method || "razorpay"),
+        paymentStatus: o.payment_status,
+        orderStatus: o.payment_status === "pending" ? "pending" : o.order_status,
+        razorpayPaymentId: o.razorpay_payment_id,
+        invoiceSentAt: o.invoice_sent_at
+          ? new Date(o.invoice_sent_at).toISOString()
+          : null,
+        createdAt: new Date(o.created_at).toISOString(),
+        items: (itemMap.get(Number(o.id)) ?? []).map((it) => ({
+          id: Number(it.id),
+          productId: Number(it.product_id),
+          skuCode: it.sku_code,
+          productName: it.product_name,
+          productImage: it.product_image,
+          sizeCode: it.size_code,
+          colourName: it.colour_name,
+          unitPriceInr: Number(it.unit_price_inr),
+          quantity: Number(it.quantity),
+          lineTotalInr: Number(it.line_total_inr),
+        })),
+      };
+    });
 
     return NextResponse.json({ orders: formatted });
   } catch (err) {

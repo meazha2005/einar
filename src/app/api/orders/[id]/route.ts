@@ -30,7 +30,8 @@ export async function GET(
     if (!o) {
       return NextResponse.json({ error: "Order not found." }, { status: 404 });
     }
-    if (Number(o.user_id) !== user.id && user.role !== "admin") {
+    const isOwner = o.user_id !== null && Number(o.user_id) === user.id;
+    if (!isOwner && user.role !== "admin") {
       return NextResponse.json({ error: "Forbidden." }, { status: 403 });
     }
 
@@ -50,11 +51,21 @@ export async function GET(
       [o.id]
     );
 
+    const totalInr = Number(o.total_inr);
+    const onlinePaidInr = Number(o.online_paid_inr ?? 0);
+    const cashPaidInr = Number(o.cash_paid_inr ?? 0);
+    const collected = Math.min(totalInr, onlinePaidInr + cashPaidInr);
+    const balanceDueInr =
+      o.payment_status === "paid" ? 0 : Math.max(0, totalInr - collected);
+
     return NextResponse.json({
       order: {
         id: Number(o.id),
         orderNumber: o.order_number,
         invoiceNumber: o.invoice_number,
+        orderSource: (o.order_source === "direct" ? "direct" : "online") as
+          | "online"
+          | "direct",
         customerName: o.customer_name,
         customerEmail: o.customer_email,
         customerPhone: o.customer_phone,
@@ -69,7 +80,11 @@ export async function GET(
         subtotalInr: Number(o.subtotal_inr),
         shippingInr: Number(o.shipping_inr),
         gstInr: Number(o.gst_inr),
-        totalInr: Number(o.total_inr),
+        totalInr,
+        onlinePaidInr,
+        cashPaidInr,
+        balanceDueInr,
+        paymentMethod: String(o.payment_method || "razorpay"),
         paymentStatus: o.payment_status,
         orderStatus: o.payment_status === "pending" ? "pending" : o.order_status,
         razorpayOrderId: o.razorpay_order_id,

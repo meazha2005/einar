@@ -31,7 +31,7 @@ const INITIAL_PRODUCTS = [
     name: "Jet Black Spartan Tee",
     subtitle: "Silver Spartan Chest Logo",
     description:
-      "Made from thick 320 GSM combed Indian cotton with a strong 2.4 cm ribbed neck and relaxed shoulders. Finished with a clean silver Spartan logo on the chest.",
+      "Made from high-quality combed Indian cotton with a strong ribbed neck and relaxed shoulders. Finished with a clean silver Spartan logo on the chest.",
     category: "boxy",
     collection_name: "Monolith Drop 01",
     fit_type: "Relaxed Boxy",
@@ -79,7 +79,7 @@ const INITIAL_PRODUCTS = [
       "/images/craft-fabric-detail.jpg",
     ],
     highlights: [
-      "Thick 320 GSM cotton — zero see-through",
+      "High-quality dense cotton — zero see-through",
       "Pre-washed so it will not shrink or lose collar shape",
       "Relaxed chest fit with neat drop sleeves",
     ],
@@ -124,7 +124,7 @@ const INITIAL_PRODUCTS = [
     name: "Ash Grey Daily Tee",
     subtitle: "Tag-Free Comfort Fit",
     description:
-      "A neat, closer everyday fit in soft ash grey. Made in breathable 280 GSM cotton with a tag-free neck inside so nothing scratches your skin.",
+      "A neat, closer everyday fit in soft ash grey. Made in breathable high-quality cotton with a tag-free neck inside so nothing scratches your skin.",
     category: "tailored",
     collection_name: "Core Essentials",
     fit_type: "Regular Smart",
@@ -140,7 +140,7 @@ const INITIAL_PRODUCTS = [
       "/images/craft-fabric-detail.jpg",
     ],
     highlights: [
-      "Breathable 280 GSM soft cotton for all-day wear",
+      "Breathable soft combed cotton for all-day wear",
       "No scratchy neck tags — smooth finish inside",
       "Clean regular shoulder cut for easy layering",
     ],
@@ -197,6 +197,55 @@ async function runBootstrap(): Promise<void> {
     );
     await pool.execute(
       `UPDATE einar_orders SET inventory_deducted = 1 WHERE payment_status = 'paid'`
+    );
+  }
+
+  // Ensure existing einar_orders supports Direct Billing (order_source, split cash/online, nullable user_id)
+  const [sourceColRows] = await pool.query<RowDataPacket[]>(
+    `SHOW COLUMNS FROM einar_orders LIKE 'order_source'`
+  );
+  if (sourceColRows.length === 0) {
+    const [fkRows] = await pool.query<RowDataPacket[]>(
+      `SELECT CONSTRAINT_NAME AS fk_name
+       FROM information_schema.KEY_COLUMN_USAGE
+       WHERE TABLE_SCHEMA = DATABASE()
+         AND TABLE_NAME = 'einar_orders'
+         AND COLUMN_NAME = 'user_id'
+         AND REFERENCED_TABLE_NAME = 'einar_users'`
+    );
+    for (const row of fkRows) {
+      const fkName = String(row.fk_name || "").replace(/[^a-zA-Z0-9_]/g, "");
+      if (fkName) {
+        await pool.query(`ALTER TABLE einar_orders DROP FOREIGN KEY ${fkName}`);
+      }
+    }
+
+    await pool.query(
+      `ALTER TABLE einar_orders MODIFY COLUMN user_id BIGINT UNSIGNED NULL DEFAULT NULL`
+    );
+    await pool.query(
+      `ALTER TABLE einar_orders ADD CONSTRAINT fk_einar_orders_user FOREIGN KEY (user_id) REFERENCES einar_users (id) ON DELETE SET NULL`
+    );
+    await pool.query(
+      `ALTER TABLE einar_orders ADD COLUMN order_source ENUM('online', 'direct') NOT NULL DEFAULT 'online' AFTER invoice_number`
+    );
+    await pool.query(
+      `ALTER TABLE einar_orders ADD INDEX idx_einar_orders_source (order_source)`
+    );
+    await pool.query(
+      `ALTER TABLE einar_orders ADD COLUMN online_paid_inr INT UNSIGNED NOT NULL DEFAULT 0 AFTER total_inr`
+    );
+    await pool.query(
+      `ALTER TABLE einar_orders ADD COLUMN cash_paid_inr INT UNSIGNED NOT NULL DEFAULT 0 AFTER online_paid_inr`
+    );
+    await pool.query(
+      `ALTER TABLE einar_orders MODIFY COLUMN payment_method ENUM('razorpay', 'online', 'cash', 'split') NOT NULL DEFAULT 'razorpay'`
+    );
+    await pool.query(
+      `ALTER TABLE einar_orders MODIFY COLUMN payment_status ENUM('pending', 'partial', 'paid', 'failed', 'refunded') NOT NULL DEFAULT 'pending'`
+    );
+    await pool.execute(
+      `UPDATE einar_orders SET online_paid_inr = total_inr WHERE payment_status = 'paid' AND online_paid_inr = 0 AND cash_paid_inr = 0`
     );
   }
 

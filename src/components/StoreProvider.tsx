@@ -90,7 +90,24 @@ function readGuestCart(): StoreCartItem[] {
     const raw = localStorage.getItem(GUEST_CART_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is StoreCartItem =>
+          Boolean(item) &&
+          typeof item === "object" &&
+          Number.isInteger(item.productId) &&
+          item.productId > 0 &&
+          typeof item.sizeCode === "string" &&
+          item.sizeCode.length > 0 &&
+          typeof item.colourName === "string" &&
+          Number.isInteger(item.quantity) &&
+          item.quantity > 0
+      )
+      .map((item) => ({
+        ...item,
+        quantity: Math.min(20, Math.max(1, item.quantity)),
+      }));
   } catch {
     return [];
   }
@@ -332,6 +349,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       sizeCode: string,
       quantity = 1
     ): Promise<{ ok: boolean; error?: string }> => {
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
+        return { ok: false, error: "Invalid quantity requested." };
+      }
       const inv = product.inventory.find((i) => i.sizeCode === sizeCode);
       const stock = inv ? inv.stockQty : 0;
       if (stock <= 0) {

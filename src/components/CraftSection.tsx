@@ -27,7 +27,7 @@ export function CraftSection() {
               <div className="relative aspect-[4/3] w-full">
                 <Image
                   src="/images/craft-fabric-detail.jpg"
-                  alt="Macro detail of heavyweight charcoal and matte black 320 GSM combed cotton tees beside a stone plinth"
+                  alt="Macro detail of heavyweight charcoal and matte black combed cotton tees beside a stone plinth"
                   fill
                   sizes="(max-width: 1023px) 100vw, 50vw"
                   className="object-cover"
@@ -40,11 +40,11 @@ export function CraftSection() {
                     Fabric Quality
                   </p>
                   <p className="font-display text-sm font-bold text-[#0b0c0e]">
-                    100% Combed Pure Indian Cotton
+                    Fine Combed Quality Materials
                   </p>
                 </div>
                 <span className="rounded-full bg-[#0d0e11] px-3 py-1 font-mono text-[11px] font-medium text-white">
-                  320 GSM // PRE-WASHED
+                  HIGH QUALITY // PRE-WASHED
                 </span>
               </div>
             </div>
@@ -53,7 +53,7 @@ export function CraftSection() {
           {/* Right: Interactive Spec Selector */}
           <RevealBlock delay={0.08} className="lg:col-span-6">
             <span className="font-mono text-[11px] font-medium tracking-[0.2em] text-[#5e6470] uppercase">
-              03 // Fabric & Stitching
+              Fabric & Stitching
             </span>
             <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#0b0c0e] sm:text-4xl">
               MADE TO LAST FOR YEARS

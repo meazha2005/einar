@@ -24,6 +24,13 @@ interface AnalyticsPayload {
     unitsSold: number;
     customerCount: number;
     subscriberCount: number;
+    onlineOrdersCount: number;
+    onlineOrdersRevenueInr: number;
+    directOrdersCount: number;
+    directOrdersRevenueInr: number;
+    onlineCollectionInr: number;
+    cashCollectionInr: number;
+    pendingPartialBalanceInr: number;
   };
   inventory: {
     totalUnits: number;
@@ -194,6 +201,86 @@ export default function AdminOverviewPage() {
             Newsletter List: {data.sales.subscriberCount} emails →
           </p>
         </Link>
+      </div>
+
+      {/* Channel Split: Online Orders vs Direct Billing & Collection Mode */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="rounded-3xl border border-[#dfe2e7] bg-white p-5 sm:p-6">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-base font-bold text-[#0b0c0e]">
+              Channel Split (Online vs Direct Billing)
+            </h2>
+            <Link
+              href="/admin/direct-billing"
+              className="font-mono text-[11px] font-semibold text-[#ff4d00] hover:underline"
+            >
+              + New Direct Bill →
+            </Link>
+          </div>
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Link
+              href="/admin/orders?source=online"
+              className="rounded-2xl border border-[#eceef1] bg-[#f6f7f9] p-4 transition-colors hover:border-[#0b0c0e]"
+            >
+              <span className="inline-flex rounded-full bg-[#0d0e11] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-white uppercase">
+                Online Orders
+              </span>
+              <p className="mt-2.5 font-display text-2xl font-bold text-[#0b0c0e]">
+                {formatInr(data.sales.onlineOrdersRevenueInr)}
+              </p>
+              <p className="mt-0.5 font-mono text-[11px] text-[#5e6470]">
+                {data.sales.onlineOrdersCount} storefront orders
+              </p>
+            </Link>
+
+            <Link
+              href="/admin/orders?source=direct"
+              className="rounded-2xl border border-[#ff4d00]/25 bg-[#fff8f5] p-4 transition-colors hover:border-[#ff4d00]"
+            >
+              <span className="inline-flex rounded-full bg-[#ff4d00] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-white uppercase">
+                Direct Billing
+              </span>
+              <p className="mt-2.5 font-display text-2xl font-bold text-[#0b0c0e]">
+                {formatInr(data.sales.directOrdersRevenueInr)}
+              </p>
+              <p className="mt-0.5 font-mono text-[11px] text-[#5e6470]">
+                {data.sales.directOrdersCount} direct bills
+              </p>
+            </Link>
+          </div>
+        </div>
+
+        <div className="rounded-3xl border border-[#dfe2e7] bg-white p-5 sm:p-6">
+          <h2 className="font-display text-base font-bold text-[#0b0c0e]">
+            Payment Collection Breakdown
+          </h2>
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-2xl bg-[#f6f7f9] p-4">
+              <p className="font-mono text-[10px] font-semibold text-[#5e6470] uppercase">
+                Online Collected
+              </p>
+              <p className="mt-2 font-display text-xl font-bold text-[#0b0c0e]">
+                {formatInr(data.sales.onlineCollectionInr)}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-emerald-50/80 p-4">
+              <p className="font-mono text-[10px] font-semibold text-emerald-800 uppercase">
+                Cash Collected
+              </p>
+              <p className="mt-2 font-display text-xl font-bold text-emerald-950">
+                {formatInr(data.sales.cashCollectionInr)}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-amber-50 p-4">
+              <p className="font-mono text-[10px] font-semibold text-amber-800 uppercase">
+                Partial Balance Due
+              </p>
+              <p className="mt-2 font-display text-xl font-bold text-amber-950">
+                {formatInr(data.sales.pendingPartialBalanceInr)}
+              </p>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Low Stock Banner if needed */}

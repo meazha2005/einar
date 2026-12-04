@@ -16,12 +16,13 @@ const TRANSIENT_CODES = new Set([
 export function getPool(): mysql.Pool {
   if (!globalThis.__einarMysqlPool) {
     const cfg = getDbConfig();
-    globalThis.__einarMysqlPool = mysql.createPool({
+    const pool = mysql.createPool({
       host: cfg.host,
       port: cfg.port,
       user: cfg.user,
       password: cfg.password,
       database: cfg.database,
+      timezone: "Z",
       waitForConnections: true,
       connectionLimit: 5,
       maxIdle: 5,
@@ -31,6 +32,16 @@ export function getPool(): mysql.Pool {
       keepAliveInitialDelay: 10000,
       connectTimeout: 25000,
     });
+    // Force MySQL session time_zone to UTC so TIMESTAMP columns match timezone: "Z"
+    // regardless of the remote MySQL server's local timezone.
+    pool.pool.on("connection", (connection) => {
+      connection.query("SET time_zone = '+00:00'", (err) => {
+        if (err) {
+          console.error("[einar] failed to set MySQL session time_zone:", err);
+        }
+      });
+    });
+    globalThis.__einarMysqlPool = pool;
   }
   return globalThis.__einarMysqlPool;
 }

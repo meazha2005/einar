@@ -6,14 +6,19 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { ArrowRight, CreditCard, FileText, Loader2, Package } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
-import { formatInr } from "@/lib/format";
+import { formatIndianDateTime, formatInr } from "@/lib/format";
 import { openSecurePaymentModal } from "@/lib/paymentClient";
 
 interface OrderRecord {
   id: number;
   orderNumber: string;
   invoiceNumber: string;
+  orderSource?: "online" | "direct";
   totalInr: number;
+  onlinePaidInr?: number;
+  cashPaidInr?: number;
+  balanceDueInr?: number;
+  paymentMethod?: string;
   paymentStatus: string;
   orderStatus: string;
   createdAt: string;
@@ -181,7 +186,9 @@ export default function OrdersPage() {
       ) : (
         <div className="mt-8 space-y-5">
           {orders.map((order) => {
-            const isPendingPayment = order.paymentStatus === "pending";
+            const isPendingPayment =
+              order.paymentStatus === "pending" &&
+              order.orderSource !== "direct";
             const shownStatus = isPendingPayment
               ? "pending"
               : order.orderStatus;
@@ -194,15 +201,19 @@ export default function OrdersPage() {
               >
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#eceef1] pb-4">
                   <div>
-                    <p className="font-mono text-xs font-bold text-[#0b0c0e]">
-                      {order.orderNumber}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-mono text-xs font-bold text-[#0b0c0e]">
+                        {order.orderNumber}
+                      </p>
+                      {order.orderSource === "direct" && (
+                        <span className="rounded-full bg-[#ff4d00] px-2 py-0.5 font-mono text-[9px] font-bold text-white uppercase">
+                          Direct Billing
+                        </span>
+                      )}
+                    </div>
                     <p className="mt-0.5 font-mono text-[11px] text-[#5e6470]">
-                      {new Date(order.createdAt).toLocaleString("en-IN", {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })}{" "}
-                      • Invoice {order.invoiceNumber}
+                      {formatIndianDateTime(order.createdAt)} IST • Invoice{" "}
+                      {order.invoiceNumber}
                     </p>
                   </div>
 
@@ -261,6 +272,13 @@ export default function OrdersPage() {
                     <span className="font-display text-lg font-bold text-[#0b0c0e]">
                       {formatInr(order.totalInr)}
                     </span>
+                    {typeof order.balanceDueInr === "number" &&
+                      order.balanceDueInr > 0 &&
+                      order.paymentStatus === "partial" && (
+                        <span className="ml-2 font-mono text-xs font-semibold text-amber-700">
+                          (Balance Due: {formatInr(order.balanceDueInr)})
+                        </span>
+                      )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2.5">
