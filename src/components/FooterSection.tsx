@@ -132,8 +132,8 @@ export function FooterSection() {
                 className="h-24 w-auto object-contain sm:h-28"
               />
               <p className="mt-4 max-w-xs text-xs leading-relaxed text-[#9ea3ab]">
-                Crafted from quality materials in clean black, grey, and white —
-                made for daily comfort and strength.
+                Crafted from quality materials across versatile colours — made
+                for daily comfort and strength.
               </p>
             </div>
 
@@ -221,6 +221,14 @@ export function FooterSection() {
                   <li>
                     <a href="tel:+918838016690" className="hover:text-white">
                       +91 88380 16690
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href="mailto:studioeinar@gmail.com"
+                      className="hover:text-white"
+                    >
+                      studioeinar@gmail.com
                     </a>
                   </li>
                   {user?.role === "admin" && (

@@ -75,8 +75,8 @@ export function CollectionSection({ products }: CollectionSectionProps) {
                 THE EINAR COLLECTION
               </h2>
               <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#454a54] sm:text-base">
-                Clean everyday t-shirts made from thick Indian cotton in black,
-                grey, and white.
+                Clean everyday t-shirts crafted from quality materials across
+                versatile colours for every style.
               </p>
             </div>
 

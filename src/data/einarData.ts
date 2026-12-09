@@ -139,10 +139,10 @@ export const EMBLEM_ANATOMY: EmblemAnatomyItem[] = [
   },
   {
     code: "03",
-    title: "Black, Grey & White",
-    element: "Simple Shades",
+    title: "Versatile Palette",
+    element: "All Colours",
     meaning:
-      "No loud colours or noisy graphics. Every t-shirt stays strictly within timeless shades of black, grey, and white.",
+      "Clean, wearable colourways across neutrals and rich everyday shades — crafted for effortless styling without loud graphics.",
   },
   {
     code: "04",

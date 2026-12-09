@@ -304,7 +304,7 @@ async function runBootstrap(): Promise<void> {
       const adminEmail = (
         process.env.ADMIN_EMAIL ||
         process.env.SMTP_USER ||
-        "admin@einar.in"
+        "studioeinar@gmail.com"
       ).toLowerCase();
       const adminPass = process.env.ADMIN_PASSWORD || "EinarAdmin@2026";
       const hash = await bcrypt.hash(adminPass, 10);

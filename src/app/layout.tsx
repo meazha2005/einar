@@ -39,7 +39,7 @@ const michroma = localFont({
 export const metadata: Metadata = {
   title: "EINAR™ — The One Warrior | Quality T-Shirts India",
   description:
-    "Clean black, grey, and white t-shirts crafted from quality materials in India. Everyday comfort and strong fit by EINAR.",
+    "Clean everyday t-shirts crafted from quality materials across all essential colours in India. Everyday comfort and strong fit by EINAR.",
 };
 
 export const viewport: Viewport = {

@@ -176,7 +176,7 @@ export function buildInvoiceHtml(order: InvoiceOrderData): string {
       </table>
 
       <div style="margin-top:26px;padding-top:16px;border-top:1px solid #eceef1;font-size:12px;color:#5e6470;line-height:1.6;">
-        Thank you for shopping with <strong>EINAR™ India</strong>. Track your parcel anytime from your Order History page. For help, reply directly to this email.
+        Thank you for shopping with <strong>EINAR™ India</strong>. Track your parcel anytime from your Order History page. For help, email <a href="mailto:studioeinar@gmail.com" style="color:#0b0c0e;">studioeinar@gmail.com</a> or reply directly to this email.
       </div>
     </div>
   </div>
@@ -214,6 +214,7 @@ export async function sendOrderInvoiceEmail(
     const html = buildInvoiceHtml(order);
     await transporter.sendMail({
       from: `"EINAR™ India" <${smtp.user}>`,
+      replyTo: "studioeinar@gmail.com",
       to: order.customerEmail,
       subject: `EINAR™ Order Confirmed & Invoice ${order.invoiceNumber} (${order.orderNumber})`,
       html,

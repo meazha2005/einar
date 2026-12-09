@@ -148,7 +148,7 @@ export function HeroSection() {
             }}
             className="mt-3 max-w-md text-[13px] leading-relaxed text-[#2d3138] sm:mt-4 sm:max-w-lg sm:text-base lg:text-[17px]"
           >
-            Made only in clean black, grey, and white shades.{" "}
+            Crafted in clean, versatile shades across every colour.{" "}
             <strong className="font-semibold text-[#0b0c0e]">EINAR™</strong>{" "}
             brings you t-shirts crafted from quality materials with a strong fit
             inspired by <span className="italic">The One Warrior</span>.

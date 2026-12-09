@@ -233,7 +233,7 @@ export function buildOrderWhatsAppMessage(order: WhatsAppOrderPayload): string {
         ]
       : []),
     ``,
-    `Thank you for shopping with *EINAR™ India*. Track your parcel anytime from your Order History page. For help, reply directly to this message.`,
+    `Thank you for shopping with *EINAR™ India*. Track your parcel anytime from your Order History page. For help, email studioeinar@gmail.com or reply directly to this message.`,
   ];
 
   return lines.join("\n");

@@ -14,6 +14,7 @@ import { useStore } from "@/components/StoreProvider";
 
 const PHONE_DISPLAY = "+91 88380 16690";
 const PHONE_TEL = "+918838016690";
+const SUPPORT_EMAIL = "studioeinar@gmail.com";
 const MAP_EMBED_URL =
   "https://www.google.com/maps?q=Coimbatore,Tamil%20Nadu,India&output=embed";
 const MAP_OPEN_URL =
@@ -227,21 +228,24 @@ export default function ContactPage() {
               </p>
             </a>
 
-            <div className="rounded-3xl border border-[#dfe2e7] bg-white p-6">
+            <a
+              href={`mailto:${SUPPORT_EMAIL}`}
+              className="group rounded-3xl border border-[#dfe2e7] bg-white p-6 transition-colors hover:border-[#0b0c0e]"
+            >
               <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#f2f3f5] text-[#0b0c0e]">
-                <Clock className="h-4 w-4" />
+                <Mail className="h-4 w-4" />
               </div>
               <p className="mt-4 font-mono text-[10px] tracking-wider text-[#5e6470] uppercase">
-                Support Hours
+                Email & Support Hours
               </p>
-              <p className="mt-1 font-display text-lg font-bold text-[#0b0c0e]">
-                Mon – Sat
+              <p className="mt-1 truncate font-display text-base font-bold text-[#0b0c0e] group-hover:underline sm:text-lg">
+                {SUPPORT_EMAIL}
               </p>
               <p className="mt-1 inline-flex items-center gap-1.5 font-mono text-[11px] text-[#5e6470]">
-                <Mail className="h-3 w-3" />
-                <span>10:00 AM – 7:00 PM IST</span>
+                <Clock className="h-3 w-3" />
+                <span>Mon – Sat • 10:00 AM – 7:00 PM IST</span>
               </p>
-            </div>
+            </a>
           </div>
 
           <section className="overflow-hidden rounded-3xl border border-[#dfe2e7] bg-white shadow-xs">
