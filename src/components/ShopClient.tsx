@@ -6,9 +6,9 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, Heart, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import type { ProductRecord } from "@/lib/products";
-import { formatInr } from "@/lib/format";
 import { useStore } from "@/components/StoreProvider";
 import { RevealBlock } from "@/components/RevealBlock";
+import { ProductPrice, ProductTagPills } from "@/components/ProductPrice";
 
 export function ShopClient({
   initialProducts,
@@ -299,10 +299,8 @@ export function ShopClient({
                     />
                   </Link>
 
-                  <div className="absolute top-2 right-2 left-2 flex items-center justify-between sm:top-3 sm:right-3 sm:left-3">
-                    <span className="rounded-full bg-white/92 px-2 py-0.5 font-mono text-[9px] font-medium text-[#0b0c0e] sm:px-2.5 sm:py-1 sm:text-[10px]">
-                      {product.skuCode}
-                    </span>
+                  <div className="absolute top-2 right-2 left-2 flex items-start justify-between gap-1.5 sm:top-3 sm:right-3 sm:left-3">
+                    <ProductTagPills badge={product.badge} />
                     <button
                       type="button"
                       onClick={() => toggleWishlist(product)}
@@ -322,17 +320,17 @@ export function ShopClient({
 
                 <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-4 lg:p-5">
                   <div>
-                    <div className="flex flex-col gap-0.5 sm:flex-row sm:items-start sm:justify-between sm:gap-2">
-                      <Link
-                        href={`/products/${product.slug}`}
-                        className="truncate font-display text-[13px] font-bold text-[#0b0c0e] hover:underline sm:whitespace-normal sm:text-base"
-                      >
-                        {product.name}
-                      </Link>
-                      <span className="shrink-0 font-display text-xs font-bold text-[#0b0c0e] sm:text-base">
-                        {formatInr(product.priceInr)}
-                      </span>
-                    </div>
+                    <Link
+                      href={`/products/${product.slug}`}
+                      className="block truncate font-display text-[13px] font-bold text-[#0b0c0e] hover:underline sm:whitespace-normal sm:text-base"
+                    >
+                      {product.name}
+                    </Link>
+                    <ProductPrice
+                      priceInr={product.priceInr}
+                      compareAtInr={product.compareAtInr}
+                      variant="card"
+                    />
                     <p className="mt-0.5 line-clamp-1 text-[11px] text-[#5e6470] sm:text-xs">
                       {product.collectionName}
                     </p>

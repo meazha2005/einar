@@ -7,6 +7,7 @@ import { getPool } from "@/lib/db";
 import { listProducts } from "@/lib/products";
 import { isSafeHttpOrPathUrl } from "@/lib/popup";
 import { handleApiError } from "@/lib/apiHelpers";
+import { normalizeProductTags } from "@/lib/format";
 
 const ProductUpdateSchema = z.object({
   slug: z.string().trim().min(2).max(120).regex(/^[a-z0-9-]+$/).optional(),
@@ -22,7 +23,7 @@ const ProductUpdateSchema = z.object({
   swatchHex: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   priceInr: z.number().int().min(100).max(100000).optional(),
   compareAtInr: z.number().int().min(100).max(100000).nullable().optional(),
-  badge: z.string().trim().max(40).nullable().optional(),
+  badge: z.string().trim().max(120).nullable().optional(),
   primaryImage: z
     .string()
     .trim()
@@ -85,6 +86,24 @@ export async function PATCH(
         return NextResponse.json({ error: "Product not found." }, { status: 404 });
       }
 
+      const nextPrice = data.priceInr ?? Number(curr.price_inr);
+      const nextCompareAt =
+        data.compareAtInr !== undefined
+          ? data.compareAtInr
+          : curr.compare_at_inr !== null && curr.compare_at_inr !== undefined
+            ? Number(curr.compare_at_inr)
+            : null;
+      if (nextCompareAt !== null && nextCompareAt < nextPrice) {
+        await conn.rollback();
+        return NextResponse.json(
+          { error: "Original price must be greater than or equal to offer price." },
+          { status: 400 }
+        );
+      }
+
+      const nextBadge =
+        data.badge !== undefined ? normalizeProductTags(data.badge) : curr.badge;
+
       const nextColour = data.colourName ?? curr.colour_name;
       const nextSizes: string[] =
         data.sizes ??
@@ -112,9 +131,9 @@ export async function PATCH(
           data.gsm ?? curr.gsm,
           nextColour,
           data.swatchHex ?? curr.swatch_hex,
-          data.priceInr ?? curr.price_inr,
-          data.compareAtInr !== undefined ? data.compareAtInr : curr.compare_at_inr,
-          data.badge !== undefined ? data.badge : curr.badge,
+          nextPrice,
+          nextCompareAt,
+          nextBadge,
           data.primaryImage ?? curr.primary_image,
           JSON.stringify(data.gallery ?? (typeof curr.gallery_json === "string" ? JSON.parse(curr.gallery_json) : curr.gallery_json)),
           JSON.stringify(data.highlights ?? (typeof curr.highlights_json === "string" ? JSON.parse(curr.highlights_json) : curr.highlights_json)),

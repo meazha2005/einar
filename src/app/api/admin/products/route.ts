@@ -7,6 +7,7 @@ import { getPool } from "@/lib/db";
 import { listProducts } from "@/lib/products";
 import { isSafeHttpOrPathUrl } from "@/lib/popup";
 import { handleApiError } from "@/lib/apiHelpers";
+import { normalizeProductTags } from "@/lib/format";
 
 const ProductCreateSchema = z.object({
   slug: z
@@ -27,7 +28,7 @@ const ProductCreateSchema = z.object({
   swatchHex: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).default("#111215"),
   priceInr: z.number().int().min(100).max(100000),
   compareAtInr: z.number().int().min(100).max(100000).nullable().optional(),
-  badge: z.string().trim().max(40).nullable().optional(),
+  badge: z.string().trim().max(120).nullable().optional(),
   primaryImage: z
     .string()
     .trim()
@@ -74,6 +75,18 @@ export async function POST(req: Request) {
     await requireAdmin();
     const body = await req.json();
     const data = ProductCreateSchema.parse(body);
+    if (
+      data.compareAtInr !== null &&
+      data.compareAtInr !== undefined &&
+      data.compareAtInr < data.priceInr
+    ) {
+      return NextResponse.json(
+        { error: "Original price must be greater than or equal to offer price." },
+        { status: 400 }
+      );
+    }
+
+    const normalizedBadge = normalizeProductTags(data.badge);
 
     const pool = getPool();
     const conn = await pool.getConnection();
@@ -100,7 +113,7 @@ export async function POST(req: Request) {
           data.swatchHex,
           data.priceInr,
           data.compareAtInr ?? null,
-          data.badge ?? null,
+          normalizedBadge,
           data.primaryImage,
           JSON.stringify(data.gallery),
           JSON.stringify(data.highlights),

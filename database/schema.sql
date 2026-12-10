@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS einar_products (
   swatch_hex VARCHAR(16) NOT NULL,
   price_inr INT UNSIGNED NOT NULL,
   compare_at_inr INT UNSIGNED DEFAULT NULL,
-  badge VARCHAR(40) DEFAULT NULL,
+  badge VARCHAR(120) DEFAULT NULL,
   primary_image VARCHAR(500) NOT NULL,
   gallery_json JSON NOT NULL,
   highlights_json JSON NOT NULL,

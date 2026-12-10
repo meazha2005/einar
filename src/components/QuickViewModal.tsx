@@ -9,6 +9,7 @@ import type { ProductRecord } from "@/lib/products";
 import { formatInr } from "@/lib/format";
 import { useMotionSettings } from "./MotionProvider";
 import { useStore } from "./StoreProvider";
+import { ProductPrice, ProductTagPills } from "./ProductPrice";
 
 interface QuickViewModalProps {
   product: ProductRecord | null;
@@ -129,15 +130,20 @@ function QuickViewBody({
 
       <div className="flex flex-col justify-between p-5 sm:col-span-6 sm:p-7">
         <div>
-          <span className="font-mono text-[11px] font-medium tracking-[0.18em] text-[#5e6470] uppercase">
-            {`${product.skuCode} // ${product.fitType}`}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[11px] font-medium tracking-[0.18em] text-[#5e6470] uppercase">
+              {`${product.collectionName} // ${product.fitType}`}
+            </span>
+          </div>
+          <ProductTagPills badge={product.badge} className="mt-2" />
           <h3 className="mt-2 font-display text-2xl font-bold tracking-tight text-[#0b0c0e]">
             {product.name}
           </h3>
-          <p className="mt-1 font-display text-xl font-bold text-[#262930]">
-            {formatInr(product.priceInr)}
-          </p>
+          <ProductPrice
+            priceInr={product.priceInr}
+            compareAtInr={product.compareAtInr}
+            variant="modal"
+          />
           <p className="mt-3 text-sm leading-relaxed text-[#454a54]">
             {product.description}
           </p>

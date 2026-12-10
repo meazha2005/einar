@@ -6,11 +6,11 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Check, Eye, Heart, Plus } from "lucide-react";
 import type { ProductRecord } from "@/lib/products";
-import { formatInr } from "@/lib/format";
 import { RevealBlock } from "./RevealBlock";
 import { useMotionSettings } from "./MotionProvider";
 import { useStore } from "./StoreProvider";
 import { QuickViewModal } from "./QuickViewModal";
+import { ProductPrice, ProductTagPills } from "./ProductPrice";
 
 interface CollectionSectionProps {
   products: ProductRecord[];
@@ -177,14 +177,9 @@ export function CollectionSection({ products }: CollectionSectionProps) {
                         />
                       </Link>
 
-                      {/* Top Badges + Wishlist Heart */}
-                      <div className="absolute top-2 right-2 left-2 flex items-center justify-between gap-1.5 sm:top-3 sm:right-3 sm:left-3">
-                        <span className="rounded-full bg-white/92 px-2 py-0.5 font-mono text-[9px] font-medium tracking-wider text-[#0b0c0e] backdrop-blur-xs sm:px-2.5 sm:py-1 sm:text-[10px]">
-                          <span className="sm:hidden">{product.skuCode}</span>
-                          <span className="hidden sm:inline">
-                            {`${product.skuCode} // ${product.fitType}`}
-                          </span>
-                        </span>
+                      {/* Manual Admin Tags + Wishlist Heart */}
+                      <div className="absolute top-2 right-2 left-2 flex items-start justify-between gap-1.5 sm:top-3 sm:right-3 sm:left-3">
+                        <ProductTagPills badge={product.badge} />
 
                         <button
                           type="button"
@@ -224,26 +219,26 @@ export function CollectionSection({ products }: CollectionSectionProps) {
                     {/* Product Card Body */}
                     <div className="flex flex-1 flex-col justify-between p-2.5 sm:p-4 lg:p-5">
                       <div>
-                        <div className="flex flex-col gap-0.5 sm:flex-row sm:items-start sm:justify-between sm:gap-2">
-                          <div className="min-w-0">
-                            <Link
-                              href={`/products/${product.slug}`}
-                              onClick={() =>
-                                trackEvent("product_click", {
-                                  productId: product.id,
-                                })
-                              }
-                              className="block truncate font-display text-[13px] font-bold tracking-tight text-[#0b0c0e] hover:underline sm:whitespace-normal sm:text-base"
-                            >
-                              {product.name}
-                            </Link>
-                            <p className="mt-0.5 line-clamp-1 text-[11px] text-[#5e6470] sm:text-xs">
-                              {product.subtitle}
-                            </p>
-                          </div>
-                          <span className="shrink-0 font-display text-xs font-bold text-[#0b0c0e] sm:text-base">
-                            {formatInr(product.priceInr)}
-                          </span>
+                        <div className="min-w-0">
+                          <Link
+                            href={`/products/${product.slug}`}
+                            onClick={() =>
+                              trackEvent("product_click", {
+                                productId: product.id,
+                              })
+                            }
+                            className="block truncate font-display text-[13px] font-bold tracking-tight text-[#0b0c0e] hover:underline sm:whitespace-normal sm:text-base"
+                          >
+                            {product.name}
+                          </Link>
+                          <ProductPrice
+                            priceInr={product.priceInr}
+                            compareAtInr={product.compareAtInr}
+                            variant="card"
+                          />
+                          <p className="mt-0.5 line-clamp-1 text-[11px] text-[#5e6470] sm:text-xs">
+                            {product.subtitle}
+                          </p>
                         </div>
 
                         {/* Swatch + Fit Metadata */}

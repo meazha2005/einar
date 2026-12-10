@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check, Heart, Plus, Trash2 } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
-import { formatInr } from "@/lib/format";
+import { ProductPrice, ProductTagPills } from "@/components/ProductPrice";
 
 export default function WishlistPage() {
   const { wishlistProducts, toggleWishlist, addToCart } = useStore();
@@ -78,6 +78,10 @@ export default function WishlistPage() {
                       className="object-cover"
                     />
                   </Link>
+                  <ProductTagPills
+                    badge={product.badge}
+                    className="absolute top-3 left-3 right-12"
+                  />
                   <button
                     type="button"
                     onClick={() => toggleWishlist(product)}
@@ -92,13 +96,15 @@ export default function WishlistPage() {
                   <div>
                     <Link
                       href={`/products/${product.slug}`}
-                      className="font-display text-sm font-bold text-[#0b0c0e] hover:underline sm:text-base"
+                      className="block truncate font-display text-sm font-bold text-[#0b0c0e] hover:underline sm:text-base"
                     >
                       {product.name}
                     </Link>
-                    <p className="mt-0.5 font-display text-sm font-bold text-[#262930]">
-                      {formatInr(product.priceInr)}
-                    </p>
+                    <ProductPrice
+                      priceInr={product.priceInr}
+                      compareAtInr={product.compareAtInr}
+                      variant="card"
+                    />
                   </div>
 
                   <div className="mt-3">

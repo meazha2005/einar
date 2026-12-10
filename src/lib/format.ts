@@ -12,6 +12,65 @@ export function formatInr(amount: number): string {
   return `₹${Math.round(amount).toLocaleString("en-IN")}`;
 }
 
+export interface ProductDiscountInfo {
+  hasDiscount: boolean;
+  offerPriceInr: number;
+  originalPriceInr: number | null;
+  discountPercent: number;
+  savingsInr: number;
+}
+
+export function getProductDiscount(
+  offerPriceInr: number,
+  originalPriceInr?: number | null
+): ProductDiscountInfo {
+  const offer = Math.max(0, Math.round(Number(offerPriceInr) || 0));
+  const original =
+    originalPriceInr === null || originalPriceInr === undefined
+      ? null
+      : Math.round(Number(originalPriceInr) || 0);
+
+  if (original && offer > 0 && original > offer) {
+    const savingsInr = original - offer;
+    const discountPercent = Math.max(1, Math.round((savingsInr / original) * 100));
+    return {
+      hasDiscount: true,
+      offerPriceInr: offer,
+      originalPriceInr: original,
+      discountPercent,
+      savingsInr,
+    };
+  }
+
+  return {
+    hasDiscount: false,
+    offerPriceInr: offer,
+    originalPriceInr: original && original > 0 ? original : null,
+    discountPercent: 0,
+    savingsInr: 0,
+  };
+}
+
+export function parseProductTags(badge?: string | null): string[] {
+  if (!badge) return [];
+  const seen = new Set<string>();
+  const tags: string[] = [];
+  for (const raw of String(badge).split(",")) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    tags.push(trimmed);
+  }
+  return tags;
+}
+
+export function normalizeProductTags(badge?: string | null): string | null {
+  const tags = parseProductTags(badge);
+  return tags.length > 0 ? tags.join(", ") : null;
+}
+
 export function formatIndianDateTime(value: string | number | Date): string {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) {

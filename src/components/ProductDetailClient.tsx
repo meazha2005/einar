@@ -16,8 +16,8 @@ import {
   Zap,
 } from "lucide-react";
 import type { ProductRecord } from "@/lib/products";
-import { formatInr } from "@/lib/format";
 import { useStore } from "@/components/StoreProvider";
+import { ProductPrice, ProductTagPills } from "@/components/ProductPrice";
 
 export function ProductDetailClient({
   product,
@@ -133,11 +133,10 @@ export function ProductDetailClient({
               ))}
             </div>
 
-            {product.badge && (
-              <span className="pointer-events-none absolute top-4 left-4 z-10 rounded-full bg-[#0d0e11] px-3 py-1 font-mono text-[11px] font-medium tracking-wider text-white uppercase">
-                {product.badge}
-              </span>
-            )}
+            <ProductTagPills
+              badge={product.badge}
+              className="pointer-events-none absolute top-4 left-4 z-10"
+            />
 
             {gallery.length > 1 && (
               <>
@@ -194,8 +193,6 @@ export function ProductDetailClient({
         <div className="flex flex-col justify-between lg:col-span-6">
           <div>
             <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-[#5e6470] uppercase">
-              <span>{product.skuCode}</span>
-              <span>•</span>
               <span>{product.collectionName}</span>
               <span>•</span>
               <span>{product.fitType}</span>
@@ -206,19 +203,11 @@ export function ProductDetailClient({
             </h1>
             <p className="mt-1 text-sm text-[#5e6470]">{product.subtitle}</p>
 
-            <div className="mt-4 flex items-baseline gap-3">
-              <span className="font-display text-3xl font-bold text-[#0b0c0e]">
-                {formatInr(product.priceInr)}
-              </span>
-              {product.compareAtInr && product.compareAtInr > product.priceInr && (
-                <span className="font-mono text-sm text-[#888f9c] line-through">
-                  {formatInr(product.compareAtInr)}
-                </span>
-              )}
-              <span className="font-mono text-xs text-[#5e6470]">
-                (Inclusive of all taxes)
-              </span>
-            </div>
+            <ProductPrice
+              priceInr={product.priceInr}
+              compareAtInr={product.compareAtInr}
+              variant="detail"
+            />
 
             <p className="mt-5 text-sm leading-relaxed text-[#262930] sm:text-base">
               {product.description}
@@ -429,17 +418,21 @@ export function ProductDetailClient({
                     sizes="(max-width: 767px) 50vw, 33vw"
                     className="object-cover transition-transform duration-500 group-hover:scale-105"
                   />
+                  <ProductTagPills
+                    badge={item.badge}
+                    className="absolute top-3 left-3 z-10"
+                  />
                 </div>
-                <div className="flex items-center justify-between p-4">
-                  <div className="min-w-0">
-                    <p className="truncate font-display text-sm font-bold text-[#0b0c0e]">
-                      {item.name}
-                    </p>
-                    <p className="text-xs text-[#5e6470]">{item.colourName}</p>
-                  </div>
-                  <span className="font-display text-sm font-bold text-[#0b0c0e]">
-                    {formatInr(item.priceInr)}
-                  </span>
+                <div className="p-4">
+                  <p className="truncate font-display text-sm font-bold text-[#0b0c0e]">
+                    {item.name}
+                  </p>
+                  <ProductPrice
+                    priceInr={item.priceInr}
+                    compareAtInr={item.compareAtInr}
+                    variant="card"
+                  />
+                  <p className="mt-0.5 text-xs text-[#5e6470]">{item.colourName}</p>
                 </div>
               </Link>
             ))}

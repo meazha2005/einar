@@ -2,12 +2,25 @@
 
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
-import { Loader2, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
+import { Loader2, Pencil, Plus, Tag, Trash2, Upload, X } from "lucide-react";
 import type { ProductRecord } from "@/lib/products";
-import { formatInr } from "@/lib/format";
+import {
+  formatInr,
+  getProductDiscount,
+  normalizeProductTags,
+  parseProductTags,
+} from "@/lib/format";
 import { useStore } from "@/components/StoreProvider";
 
 const DEFAULT_SIZES = ["S", "M", "L", "XL", "XXL"];
+
+const PRESET_PRODUCT_TAGS = [
+  "Limited Edition",
+  "Most Purchased",
+  "Bestseller",
+  "New Drop",
+  "Back in Stock",
+];
 
 const AVAILABLE_IMAGES = [
   "/images/tee-obsidian-front.jpg",
@@ -59,7 +72,7 @@ const EMPTY_FORM: FormState = {
   swatchHex: "#111215",
   priceInr: 2499,
   compareAtInr: "2999",
-  badge: "New",
+  badge: "",
   primaryImage: "/images/tee-obsidian-front.jpg",
   galleryText: "/images/tee-obsidian-front.jpg",
   highlightsText: "100% combed Indian cotton\nSoft bio-washed finish\nDouble-stitched seams",
@@ -118,6 +131,28 @@ export default function AdminProductsPage() {
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
+
+  const activeFormTags = parseProductTags(form.badge);
+  const parsedFormCompareAt = form.compareAtInr.trim()
+    ? Number(form.compareAtInr.trim())
+    : null;
+  const formDiscount = getProductDiscount(form.priceInr, parsedFormCompareAt);
+  const hasInvalidDiscountPrice =
+    parsedFormCompareAt !== null &&
+    Number.isFinite(parsedFormCompareAt) &&
+    parsedFormCompareAt > 0 &&
+    parsedFormCompareAt < Number(form.priceInr || 0);
+
+  const togglePresetTag = (tag: string) => {
+    const existing = parseProductTags(form.badge);
+    const exists = existing.some(
+      (item) => item.toLowerCase() === tag.toLowerCase()
+    );
+    const nextTags = exists
+      ? existing.filter((item) => item.toLowerCase() !== tag.toLowerCase())
+      : [...existing, tag];
+    setForm((prev) => ({ ...prev, badge: nextTags.join(", ") }));
+  };
 
   useEffect(() => {
     if (authLoading || user?.role !== "admin") return;
@@ -240,6 +275,25 @@ export default function AdminProductsPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr("");
+
+    const originalPriceVal = form.compareAtInr.trim()
+      ? Number(form.compareAtInr.trim())
+      : null;
+    if (
+      originalPriceVal !== null &&
+      (!Number.isFinite(originalPriceVal) || originalPriceVal < 100)
+    ) {
+      setErr("Original price must be at least ₹100 (or leave blank).");
+      return;
+    }
+    if (
+      originalPriceVal !== null &&
+      originalPriceVal < Number(form.priceInr || 0)
+    ) {
+      setErr("Original price must be greater than or equal to offer price.");
+      return;
+    }
+
     setSaving(true);
     try {
       const gallery = form.galleryText
@@ -264,8 +318,8 @@ export default function AdminProductsPage() {
         colourName: form.colourName.trim(),
         swatchHex: form.swatchHex.trim(),
         priceInr: Number(form.priceInr),
-        compareAtInr: form.compareAtInr ? Number(form.compareAtInr) : null,
-        badge: form.badge.trim() || null,
+        compareAtInr: originalPriceVal,
+        badge: normalizeProductTags(form.badge),
         primaryImage: form.primaryImage.trim(),
         gallery: gallery.length > 0 ? gallery : [form.primaryImage.trim()],
         highlights,
@@ -342,85 +396,109 @@ export default function AdminProductsPage() {
         <div className="h-64 animate-pulse rounded-3xl bg-[#eceef1]" />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {products.map((p) => (
-            <div
-              key={p.id}
-              className="flex flex-col justify-between rounded-3xl border border-[#dfe2e7] bg-white p-4"
-            >
-              <div className="flex gap-4">
-                <div className="relative h-28 w-22 shrink-0 overflow-hidden rounded-xl bg-[#f1f2f5]">
-                  <Image
-                    src={p.primaryImage}
-                    alt={p.name}
-                    fill
-                    sizes="90px"
-                    className="object-cover"
-                  />
+          {products.map((p) => {
+            const discount = getProductDiscount(p.priceInr, p.compareAtInr);
+            const productTags = parseProductTags(p.badge);
+            return (
+              <div
+                key={p.id}
+                className="flex flex-col justify-between rounded-3xl border border-[#dfe2e7] bg-white p-4"
+              >
+                <div className="flex gap-4">
+                  <div className="relative h-28 w-22 shrink-0 overflow-hidden rounded-xl bg-[#f1f2f5]">
+                    <Image
+                      src={p.primaryImage}
+                      alt={p.name}
+                      fill
+                      sizes="90px"
+                      className="object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-[10px] font-bold text-[#5e6470]">
+                        {p.skuCode}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold uppercase ${
+                          p.isActive
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-zinc-200 text-zinc-700"
+                        }`}
+                      >
+                        {p.isActive ? "Active" : "Hidden"}
+                      </span>
+                      {productTags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded-full bg-[#0d0e11] px-2 py-0.5 font-mono text-[9px] font-semibold text-white uppercase"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                    <h2 className="mt-1 truncate font-display text-base font-bold text-[#0b0c0e]">
+                      {p.name}
+                    </h2>
+                    <p className="text-xs text-[#5e6470]">
+                      {p.colourName} • {p.fitType}
+                    </p>
+                    <div className="mt-2 flex flex-wrap items-baseline gap-2">
+                      <span className="font-display text-base font-bold text-[#0b0c0e]">
+                        {formatInr(p.priceInr)}
+                      </span>
+                      {discount.hasDiscount && discount.originalPriceInr && (
+                        <>
+                          <span className="font-mono text-xs text-[#888f9c] line-through">
+                            {formatInr(discount.originalPriceInr)}
+                          </span>
+                          <span className="rounded-full bg-[#ff4d00]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#ff4d00] uppercase">
+                            {discount.discountPercent}% OFF
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-[10px] font-bold text-[#5e6470]">
-                      {p.skuCode}
-                    </span>
+
+                <div className="mt-4 flex flex-wrap gap-1.5 border-t border-[#eceef1] pt-3">
+                  {p.inventory.map((inv) => (
                     <span
-                      className={`rounded-full px-2 py-0.5 font-mono text-[9px] font-semibold uppercase ${
-                        p.isActive
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-zinc-200 text-zinc-700"
+                      key={inv.id}
+                      className={`rounded-md px-2 py-1 font-mono text-[10px] ${
+                        inv.stockQty === 0
+                          ? "bg-red-50 text-red-700"
+                          : inv.stockQty <= inv.lowStockThreshold
+                            ? "bg-amber-50 text-amber-800"
+                            : "bg-[#f2f3f5] text-[#262930]"
                       }`}
                     >
-                      {p.isActive ? "Active" : "Hidden"}
+                      {inv.sizeCode}: {inv.stockQty}
                     </span>
-                  </div>
-                  <h2 className="mt-1 truncate font-display text-base font-bold text-[#0b0c0e]">
-                    {p.name}
-                  </h2>
-                  <p className="text-xs text-[#5e6470]">
-                    {p.colourName} • {p.fitType}
-                  </p>
-                  <p className="mt-2 font-display text-base font-bold text-[#0b0c0e]">
-                    {formatInr(p.priceInr)}
-                  </p>
+                  ))}
+                </div>
+
+                <div className="mt-4 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openEdit(p)}
+                    className="flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#d6d9e0] text-xs font-semibold text-[#0b0c0e] hover:border-[#0b0c0e]"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    <span>Edit & Stock</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(p)}
+                    aria-label="Delete product"
+                    className="flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-[#d6d9e0] text-[#5e6470] hover:border-red-500 hover:text-red-600"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               </div>
-
-              <div className="mt-4 flex flex-wrap gap-1.5 border-t border-[#eceef1] pt-3">
-                {p.inventory.map((inv) => (
-                  <span
-                    key={inv.id}
-                    className={`rounded-md px-2 py-1 font-mono text-[10px] ${
-                      inv.stockQty === 0
-                        ? "bg-red-50 text-red-700"
-                        : inv.stockQty <= inv.lowStockThreshold
-                          ? "bg-amber-50 text-amber-800"
-                          : "bg-[#f2f3f5] text-[#262930]"
-                    }`}
-                  >
-                    {inv.sizeCode}: {inv.stockQty}
-                  </span>
-                ))}
-              </div>
-
-              <div className="mt-4 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => openEdit(p)}
-                  className="flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#d6d9e0] text-xs font-semibold text-[#0b0c0e] hover:border-[#0b0c0e]"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                  <span>Edit & Stock</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDelete(p)}
-                  aria-label="Delete product"
-                  className="flex h-[38px] w-[38px] items-center justify-center rounded-xl border border-[#d6d9e0] text-[#5e6470] hover:border-red-500 hover:text-red-600"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -586,11 +664,29 @@ export default function AdminProductsPage() {
                 </div>
                 <div>
                   <label className="font-mono text-[10px] font-semibold text-[#5e6470] uppercase">
-                    Price (₹)
+                    Original Price (₹ MRP)
+                  </label>
+                  <input
+                    type="number"
+                    min={100}
+                    max={100000}
+                    value={form.compareAtInr}
+                    onChange={(e) =>
+                      setForm({ ...form, compareAtInr: e.target.value })
+                    }
+                    placeholder="e.g. 2999"
+                    className="mt-1 min-h-[40px] w-full rounded-xl border border-[#d6d9e0] px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="font-mono text-[10px] font-semibold text-[#5e6470] uppercase">
+                    Offer Price (₹ Selling)
                   </label>
                   <input
                     type="number"
                     required
+                    min={100}
+                    max={100000}
                     value={form.priceInr}
                     onChange={(e) =>
                       setForm({ ...form, priceInr: Number(e.target.value) })
@@ -611,6 +707,88 @@ export default function AdminProductsPage() {
                     }
                     className="mt-1 min-h-[40px] w-full rounded-xl border border-[#d6d9e0] px-3 text-sm"
                   />
+                </div>
+              </div>
+
+              <div
+                className={`rounded-2xl border px-3.5 py-2.5 text-xs ${
+                  hasInvalidDiscountPrice
+                    ? "border-red-200 bg-red-50 text-red-700"
+                    : formDiscount.hasDiscount
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                      : "border-[#dfe2e7] bg-[#f8f9fb] text-[#5e6470]"
+                }`}
+              >
+                {hasInvalidDiscountPrice ? (
+                  <span>
+                    Original price ({formatInr(parsedFormCompareAt || 0)}) must be
+                    greater than or equal to Offer price ({formatInr(form.priceInr)}).
+                  </span>
+                ) : formDiscount.hasDiscount && formDiscount.originalPriceInr ? (
+                  <span className="font-medium">
+                    Website Preview:{" "}
+                    <strong>{formatInr(formDiscount.offerPriceInr)}</strong>{" "}
+                    <span className="line-through opacity-70">
+                      {formatInr(formDiscount.originalPriceInr)}
+                    </span>{" "}
+                    •{" "}
+                    <strong className="text-[#ff4d00]">
+                      {formDiscount.discountPercent}% OFF
+                    </strong>{" "}
+                    (Save {formatInr(formDiscount.savingsInr)})
+                  </span>
+                ) : (
+                  <span>
+                    Set an Original Price higher than Offer Price to automatically
+                    show the discount % on the website.
+                  </span>
+                )}
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold text-[#5e6470] uppercase">
+                    <Tag className="h-3 w-3" />
+                    <span>Website Product Tags (Manual / Quick Add)</span>
+                  </label>
+                  {form.badge.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...form, badge: "" })}
+                      className="font-mono text-[10px] font-semibold text-[#5e6470] underline hover:text-[#0b0c0e]"
+                    >
+                      Clear Tags
+                    </button>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={form.badge}
+                  onChange={(e) => setForm({ ...form, badge: e.target.value })}
+                  placeholder="e.g. Limited Edition, Most Purchased (leave blank for no tag)"
+                  className="mt-1 min-h-[40px] w-full rounded-xl border border-[#d6d9e0] px-3 text-sm"
+                />
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {PRESET_PRODUCT_TAGS.map((tag) => {
+                    const isSelected = activeFormTags.some(
+                      (item) => item.toLowerCase() === tag.toLowerCase()
+                    );
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => togglePresetTag(tag)}
+                        className={`rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold uppercase transition-colors ${
+                          isSelected
+                            ? "border-[#0d0e11] bg-[#0d0e11] text-white"
+                            : "border-[#d6d9e0] bg-[#f8f9fb] text-[#5e6470] hover:border-[#0b0c0e] hover:text-[#0b0c0e]"
+                        }`}
+                      >
+                        {isSelected ? `✓ ${tag}` : `+ ${tag}`}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 

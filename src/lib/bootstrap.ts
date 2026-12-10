@@ -249,6 +249,24 @@ async function runBootstrap(): Promise<void> {
     );
   }
 
+  // Ensure einar_products.badge supports longer manual storefront tags
+  const [badgeColRows] = await pool.query<RowDataPacket[]>(
+    `SELECT CHARACTER_MAXIMUM_LENGTH AS max_len
+     FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE()
+       AND TABLE_NAME = 'einar_products'
+       AND COLUMN_NAME = 'badge'
+     LIMIT 1`
+  );
+  if (
+    badgeColRows.length > 0 &&
+    Number(badgeColRows[0]?.max_len ?? 0) < 120
+  ) {
+    await pool.query(
+      `ALTER TABLE einar_products MODIFY COLUMN badge VARCHAR(120) DEFAULT NULL`
+    );
+  }
+
   // Only run seed checks if tables were freshly created or empty
   if (!allTablesExist) {
     const [prodCountRows] = await pool.query<RowDataPacket[]>(
