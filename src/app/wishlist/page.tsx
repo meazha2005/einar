@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowRight, Check, Heart, Plus, Trash2 } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { ProductPrice, ProductTagPills } from "@/components/ProductPrice";
+import { SizeSelector } from "@/components/SizeSelector";
 
 export default function WishlistPage() {
   const { wishlistProducts, toggleWishlist, addToCart } = useStore();
@@ -108,27 +109,19 @@ export default function WishlistPage() {
                   </div>
 
                   <div className="mt-3">
-                    <div className="grid grid-cols-5 gap-1">
-                      {product.sizes.map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() =>
-                            setChosenSizes((prev) => ({
-                              ...prev,
-                              [product.id]: s,
-                            }))
-                          }
-                          className={`min-h-[30px] rounded-md font-mono text-[10px] font-medium ${
-                            size === s
-                              ? "bg-[#0d0e11] text-white"
-                              : "bg-[#f2f3f5] text-[#262930]"
-                          }`}
-                        >
-                          {s}
-                        </button>
-                      ))}
-                    </div>
+                    <SizeSelector
+                      sizes={product.sizes}
+                      inventory={product.inventory}
+                      selectedSize={size}
+                      onSelect={(s) =>
+                        setChosenSizes((prev) => ({
+                          ...prev,
+                          [product.id]: s,
+                        }))
+                      }
+                      ariaLabel={`Select size for ${product.name}`}
+                      variant="card"
+                    />
 
                     <button
                       type="button"

@@ -12,6 +12,7 @@ import {
   type OrderRecordRow,
 } from "@/lib/orderPayment";
 import { handleApiError, safeParseJson } from "@/lib/apiHelpers";
+import { revalidateStorefrontInventory } from "@/lib/storeRevalidation";
 
 const UpdateOrderSchema = z.object({
   orderId: z.number().int().positive(),
@@ -202,14 +203,6 @@ export async function PATCH(req: Request) {
         [order.id]
       );
 
-      if (data.orderStatus) {
-        if (STOCK_CONFIRM_STATUSES.has(data.orderStatus)) {
-          await deductOrderInventoryInTx(conn, order, itemRows);
-        } else if (data.orderStatus === "cancelled") {
-          await restoreOrderInventoryInTx(conn, order, itemRows);
-        }
-      }
-
       const addOnline = data.addOnlineInr ?? 0;
       const addCash = data.addCashInr ?? 0;
       const totalInr = Number(order.total_inr);
@@ -217,7 +210,7 @@ export async function PATCH(req: Request) {
       let nextCash = Number(order.cash_paid_inr ?? 0);
       let nextPaymentMethod = String(order.payment_method || "razorpay");
       let nextPaymentStatus = data.paymentStatus ?? order.payment_status;
-      const nextOrderStatus = data.orderStatus ?? order.order_status;
+      let nextOrderStatus = data.orderStatus ?? order.order_status;
 
       if (addOnline > 0 || addCash > 0) {
         if (
@@ -250,6 +243,23 @@ export async function PATCH(req: Request) {
           nextOnline + nextCash >= totalInr ? "paid" : "partial";
       }
 
+      if (
+        (nextPaymentStatus === "paid" || nextPaymentStatus === "partial") &&
+        nextOrderStatus === "pending"
+      ) {
+        nextOrderStatus = "confirmed";
+      }
+
+      let inventoryChanged = false;
+      if (nextOrderStatus === "cancelled") {
+        inventoryChanged = await restoreOrderInventoryInTx(conn, order, itemRows);
+      } else if (
+        (nextPaymentStatus === "paid" || nextPaymentStatus === "partial") &&
+        STOCK_CONFIRM_STATUSES.has(nextOrderStatus)
+      ) {
+        inventoryChanged = await deductOrderInventoryInTx(conn, order, itemRows);
+      }
+
       await conn.execute(
         `UPDATE einar_orders
          SET order_status = ?,
@@ -271,6 +281,9 @@ export async function PATCH(req: Request) {
       );
 
       await conn.commit();
+      if (inventoryChanged) {
+        revalidateStorefrontInventory();
+      }
       return NextResponse.json({
         ok: true,
         orderStatus: nextOrderStatus,

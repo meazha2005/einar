@@ -9,6 +9,7 @@ import type { ProductRecord } from "@/lib/products";
 import { useStore } from "@/components/StoreProvider";
 import { RevealBlock } from "@/components/RevealBlock";
 import { ProductPrice, ProductTagPills } from "@/components/ProductPrice";
+import { SizeSelector } from "@/components/SizeSelector";
 
 export function ShopClient({
   initialProducts,
@@ -337,33 +338,19 @@ export function ShopClient({
                   </div>
 
                   <div className="mt-3">
-                    <div className="grid grid-cols-5 gap-1 sm:gap-1.5">
-                      {product.sizes.map((s) => {
-                        const sStock =
-                          product.inventory.find((i) => i.sizeCode === s)
-                            ?.stockQty ?? 0;
-                        return (
-                          <button
-                            key={s}
-                            type="button"
-                            disabled={sStock <= 0}
-                            onClick={() =>
-                              setSelectedSizes((prev) => ({
-                                ...prev,
-                                [product.id]: s,
-                              }))
-                            }
-                            className={`min-h-[30px] rounded-md font-mono text-[10px] font-medium transition-colors disabled:opacity-35 sm:min-h-[34px] ${
-                              chosenSize === s
-                                ? "bg-[#0d0e11] text-white"
-                                : "bg-[#f2f3f5] text-[#262930]"
-                            }`}
-                          >
-                            {s}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <SizeSelector
+                      sizes={product.sizes}
+                      inventory={product.inventory}
+                      selectedSize={chosenSize}
+                      onSelect={(s) =>
+                        setSelectedSizes((prev) => ({
+                          ...prev,
+                          [product.id]: s,
+                        }))
+                      }
+                      ariaLabel={`Select size for ${product.name}`}
+                      variant="card"
+                    />
 
                     <button
                       type="button"

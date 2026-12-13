@@ -123,13 +123,15 @@ export async function POST(req: Request) {
 
       // Fetch live cart items with server prices and stock
       const [cartRows] = await conn.query<CartVerifyRow[]>(
-        `SELECT c.product_id, c.size_code, c.colour_name, c.quantity,
+        `SELECT c.product_id, c.size_code, p.colour_name, c.quantity,
                 p.sku_code, p.name, p.primary_image, p.price_inr,
-                inv.stock_qty
+                COALESCE(inv_exact.stock_qty, inv_prod.stock_qty) AS stock_qty
          FROM einar_cart_items c
          JOIN einar_products p ON p.id = c.product_id
-         LEFT JOIN einar_product_inventory inv
-           ON inv.product_id = c.product_id AND inv.size_code = c.size_code AND inv.colour_name = c.colour_name
+         LEFT JOIN einar_product_inventory inv_exact
+           ON inv_exact.product_id = c.product_id AND inv_exact.size_code = c.size_code AND inv_exact.colour_name = c.colour_name
+         LEFT JOIN einar_product_inventory inv_prod
+           ON inv_prod.product_id = c.product_id AND inv_prod.size_code = c.size_code AND inv_prod.colour_name = p.colour_name
          WHERE c.user_id = ? AND p.is_active = 1`,
         [user.id]
       );
@@ -227,7 +229,7 @@ export async function POST(req: Request) {
             item.product_id,
             item.sku_code,
             item.name,
-            item.primary_image,
+            String(item.primary_image || "").slice(0, 500),
             item.size_code,
             item.colour_name,
             unitPrice,

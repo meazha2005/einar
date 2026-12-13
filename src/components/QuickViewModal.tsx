@@ -10,6 +10,7 @@ import { formatInr } from "@/lib/format";
 import { useMotionSettings } from "./MotionProvider";
 import { useStore } from "./StoreProvider";
 import { ProductPrice, ProductTagPills } from "./ProductPrice";
+import { SizeSelector } from "./SizeSelector";
 
 interface QuickViewModalProps {
   product: ProductRecord | null;
@@ -166,31 +167,18 @@ function QuickViewBody({
             <span className="font-mono font-semibold text-[#5e6470] uppercase">
               Choose Size
             </span>
-            <span className="font-mono text-[#0b0c0e]">
-              {stockCount > 0 ? `${stockCount} in stock` : "Out of stock"}
-            </span>
+            {stockCount <= 0 && (
+              <span className="font-mono text-red-600">Out of stock</span>
+            )}
           </div>
-          <div className="grid grid-cols-5 gap-2">
-            {product.sizes.map((s) => {
-              const sStock =
-                product.inventory.find((i) => i.sizeCode === s)?.stockQty ?? 0;
-              return (
-                <button
-                  key={s}
-                  type="button"
-                  disabled={sStock <= 0}
-                  onClick={() => setSize(s)}
-                  className={`min-h-[42px] rounded-xl font-mono text-xs font-semibold transition-colors disabled:opacity-35 ${
-                    size === s
-                      ? "bg-[#0d0e11] text-white"
-                      : "bg-[#f2f3f5] text-[#262930] hover:bg-[#e5e7eb]"
-                  }`}
-                >
-                  {s}
-                </button>
-              );
-            })}
-          </div>
+          <SizeSelector
+            sizes={product.sizes}
+            inventory={product.inventory}
+            selectedSize={size}
+            onSelect={setSize}
+            ariaLabel={`Select size for ${product.name}`}
+            variant="modal"
+          />
 
           {errorMsg && (
             <p className="mt-2 font-mono text-xs text-red-600">{errorMsg}</p>

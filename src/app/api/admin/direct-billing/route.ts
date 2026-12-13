@@ -15,6 +15,7 @@ import {
 } from "@/lib/orderPayment";
 import { sendOrderInvoiceEmail } from "@/lib/invoice";
 import { handleApiError } from "@/lib/apiHelpers";
+import { revalidateStorefrontInventory } from "@/lib/storeRevalidation";
 
 const DirectItemSchema = z.object({
   productId: z.number().int().positive(),
@@ -121,7 +122,9 @@ export async function POST(req: Request) {
         });
       }
     }
-    const mergedItems = Array.from(mergedMap.values());
+    const mergedItems = Array.from(mergedMap.values()).sort(
+      (a, b) => a.productId - b.productId || a.sizeCode.localeCompare(b.sizeCode)
+    );
 
     const pool = getPool();
     const conn = await pool.getConnection();
@@ -204,7 +207,7 @@ export async function POST(req: Request) {
           productId: Number(prod.id),
           skuCode: prod.sku_code,
           productName: prod.name,
-          productImage: prod.primary_image,
+          productImage: String(prod.primary_image || "").slice(0, 500),
           sizeCode: reqItem.sizeCode,
           colourName: inv.colour_name || prod.colour_name,
           unitPriceInr: unitPrice,
@@ -378,6 +381,7 @@ export async function POST(req: Request) {
       }
 
       await conn.commit();
+      revalidateStorefrontInventory();
     } catch (innerErr) {
       await conn.rollback();
       throw innerErr;

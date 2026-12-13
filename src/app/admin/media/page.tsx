@@ -169,7 +169,7 @@ export default function AdminMediaPage() {
             className="min-h-[42px] rounded-full border border-[#d6d9e0] bg-white px-4 text-xs font-medium"
           >
             <option value="product">Category: Product Image</option>
-            <option value="popup">Category: Popup Banner</option>
+            <option value="popup">Category: Hero Banner</option>
             <option value="general">Category: General File / PDF</option>
           </select>
 
@@ -201,7 +201,7 @@ export default function AdminMediaPage() {
           [
             { id: "all", label: "All Files" },
             { id: "product", label: "Product Images" },
-            { id: "popup", label: "Popup Banners" },
+            { id: "popup", label: "Hero Banners" },
             { id: "general", label: "General Files" },
           ] as const
         ).map((tab) => (

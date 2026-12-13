@@ -20,6 +20,7 @@ const REQUIRED_TABLES = [
   "einar_analytics_events",
   "einar_newsletter_subscribers",
   "einar_home_popup",
+  "einar_hero_banners",
   "einar_media_files",
   "einar_contact_messages",
 ];
@@ -249,7 +250,7 @@ async function runBootstrap(): Promise<void> {
     );
   }
 
-  // Ensure einar_products.badge supports longer manual storefront tags
+  // Ensure einar_products.badge and einar_order_items.product_image support longer URLs/tags
   const [badgeColRows] = await pool.query<RowDataPacket[]>(
     `SELECT CHARACTER_MAXIMUM_LENGTH AS max_len
      FROM information_schema.COLUMNS
@@ -264,6 +265,23 @@ async function runBootstrap(): Promise<void> {
   ) {
     await pool.query(
       `ALTER TABLE einar_products MODIFY COLUMN badge VARCHAR(120) DEFAULT NULL`
+    );
+  }
+
+  const [orderImgColRows] = await pool.query<RowDataPacket[]>(
+    `SELECT CHARACTER_MAXIMUM_LENGTH AS max_len
+     FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE()
+       AND TABLE_NAME = 'einar_order_items'
+       AND COLUMN_NAME = 'product_image'
+     LIMIT 1`
+  );
+  if (
+    orderImgColRows.length > 0 &&
+    Number(orderImgColRows[0]?.max_len ?? 0) < 500
+  ) {
+    await pool.query(
+      `ALTER TABLE einar_order_items MODIFY COLUMN product_image VARCHAR(500) NOT NULL`
     );
   }
 
@@ -337,6 +355,59 @@ async function runBootstrap(): Promise<void> {
       `INSERT IGNORE INTO einar_home_popup (id, is_active, title, image_url, redirect_url)
        VALUES (1, 0, '', '', '/shop')`
     );
+
+    if (!existingNames.has("einar_hero_banners")) {
+      const [bannerCountRows] = await pool.query<RowDataPacket[]>(
+        `SELECT COUNT(*) AS cnt FROM einar_hero_banners`
+      );
+      if (Number(bannerCountRows[0]?.cnt ?? 0) === 0) {
+        const [popupRows] = await pool.query<RowDataPacket[]>(
+          `SELECT title, image_url, redirect_url, is_active FROM einar_home_popup WHERE id = 1 LIMIT 1`
+        );
+        const existingPopup = popupRows[0];
+        let nextOrder = 1;
+
+        if (existingPopup?.image_url && String(existingPopup.image_url).trim()) {
+          await pool.execute(
+            `INSERT INTO einar_hero_banners (title, image_url, redirect_url, sort_order, is_active)
+             VALUES (?, ?, ?, ?, ?)`,
+            [
+              String(existingPopup.title || "").trim(),
+              String(existingPopup.image_url).trim(),
+              String(existingPopup.redirect_url || "/shop").trim() || "/shop",
+              nextOrder++,
+              Number(existingPopup.is_active) === 1 ? 1 : 0,
+            ]
+          );
+        }
+
+        const defaultHeroBanners = [
+          {
+            title: "Monolith Drop 01 // Obsidian",
+            imageUrl: "/images/hero-warrior-tee.jpg",
+            redirectUrl: "/products/jet-black-spartan-tee",
+          },
+          {
+            title: "The One Warrior // Stance",
+            imageUrl: "/images/lookbook-warrior-stance.jpg",
+            redirectUrl: "/shop",
+          },
+          {
+            title: "Editorial Series // Chalk",
+            imageUrl: "/images/hero-chalk-editorial.jpg",
+            redirectUrl: "/products/off-white-spartan-tee",
+          },
+        ];
+
+        for (const banner of defaultHeroBanners) {
+          await pool.execute(
+            `INSERT INTO einar_hero_banners (title, image_url, redirect_url, sort_order, is_active)
+             VALUES (?, ?, ?, ?, 1)`,
+            [banner.title, banner.imageUrl, banner.redirectUrl, nextOrder++]
+          );
+        }
+      }
+    }
   }
 }
 

@@ -33,7 +33,7 @@ const ADMIN_LINKS = [
   { href: "/admin/customers", label: "Customers", icon: Users },
   { href: "/admin/contact", label: "Contact Enquiries", icon: MessageSquare },
   { href: "/admin/newsletter", label: "Newsletter List", icon: Mail },
-  { href: "/admin/popup", label: "Home Offer Popup", icon: Megaphone },
+  { href: "/admin/hero-banners", label: "Hero Banners", icon: Megaphone },
   { href: "/admin/media", label: "Media & Files", icon: ImageIcon },
   { href: "/admin/analytics", label: "Web & Customer Analytics", icon: BarChart3 },
   { href: "/admin/password", label: "Change Password", icon: KeyRound },

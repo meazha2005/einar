@@ -1,10 +1,15 @@
 import crypto from "crypto";
 import Razorpay from "razorpay";
-import type { PoolConnection, RowDataPacket } from "mysql2/promise";
+import type {
+  PoolConnection,
+  ResultSetHeader,
+  RowDataPacket,
+} from "mysql2/promise";
 import { getPool } from "./db";
 import { getRazorpayConfig } from "./env";
 import { sendOrderInvoiceEmail } from "./invoice";
 import { safeParseJson } from "./apiHelpers";
+import { revalidateStorefrontInventory } from "./storeRevalidation";
 
 export interface OrderRecordRow extends RowDataPacket {
   id: number;
@@ -84,6 +89,76 @@ export function verifyGatewaySignature(
   return crypto.timingSafeEqual(sigBuf, expBuf);
 }
 
+async function applyOrderInventoryChangeInTx(
+  conn: PoolConnection,
+  order: OrderRecordRow,
+  items: OrderItemRecordRow[],
+  action: "deduct" | "restore"
+): Promise<boolean> {
+  const alreadyDeducted = Number(order.inventory_deducted ?? 0) === 1;
+  if (action === "deduct" && alreadyDeducted) return false;
+  if (action === "restore" && !alreadyDeducted) return false;
+
+  const aggregated = new Map<
+    string,
+    { productId: number; sizeCode: string; colourName: string; qty: number }
+  >();
+  for (const item of items) {
+    const qty = Math.max(0, Math.round(Number(item.quantity) || 0));
+    if (qty <= 0) continue;
+    const productId = Number(item.product_id);
+    const sizeCode = String(item.size_code || "").trim();
+    const colourName = String(item.colour_name || "").trim();
+    const key = `${productId}:${sizeCode}:${colourName}`;
+    const existing = aggregated.get(key);
+    if (existing) {
+      existing.qty += qty;
+    } else {
+      aggregated.set(key, { productId, sizeCode, colourName, qty });
+    }
+  }
+
+  // Deterministic row lock ordering prevents deadlocks across concurrent checkouts
+  const sortedItems = Array.from(aggregated.values()).sort(
+    (a, b) =>
+      a.productId - b.productId ||
+      a.sizeCode.localeCompare(b.sizeCode) ||
+      a.colourName.localeCompare(b.colourName)
+  );
+
+  const setClause =
+    action === "deduct"
+      ? "stock_qty = GREATEST(0, stock_qty - ?)"
+      : "stock_qty = stock_qty + ?";
+
+  for (const item of sortedItems) {
+    const [exactRes] = await conn.execute<ResultSetHeader>(
+      `UPDATE einar_product_inventory
+       SET ${setClause}
+       WHERE product_id = ? AND size_code = ? AND colour_name = ?`,
+      [item.qty, item.productId, item.sizeCode, item.colourName]
+    );
+
+    if (exactRes.affectedRows === 0) {
+      await conn.execute(
+        `UPDATE einar_product_inventory
+         SET ${setClause}
+         WHERE product_id = ? AND size_code = ?
+         ORDER BY id ASC
+         LIMIT 1`,
+        [item.qty, item.productId, item.sizeCode]
+      );
+    }
+  }
+
+  await conn.execute(
+    `UPDATE einar_orders SET inventory_deducted = ? WHERE id = ?`,
+    [action === "deduct" ? 1 : 0, order.id]
+  );
+
+  return true;
+}
+
 /**
  * Atomically deducts order item quantities from einar_product_inventory
  * at most once per order (guarded by einar_orders.inventory_deducted).
@@ -94,25 +169,7 @@ export async function deductOrderInventoryInTx(
   order: OrderRecordRow,
   items: OrderItemRecordRow[]
 ): Promise<boolean> {
-  if (Number(order.inventory_deducted ?? 0) === 1) {
-    return false;
-  }
-
-  for (const item of items) {
-    await conn.execute(
-      `UPDATE einar_product_inventory
-       SET stock_qty = GREATEST(0, stock_qty - ?)
-       WHERE product_id = ? AND size_code = ? AND colour_name = ?`,
-      [item.quantity, item.product_id, item.size_code, item.colour_name]
-    );
-  }
-
-  await conn.execute(
-    `UPDATE einar_orders SET inventory_deducted = 1 WHERE id = ?`,
-    [order.id]
-  );
-
-  return true;
+  return applyOrderInventoryChangeInTx(conn, order, items, "deduct");
 }
 
 /**
@@ -123,25 +180,7 @@ export async function restoreOrderInventoryInTx(
   order: OrderRecordRow,
   items: OrderItemRecordRow[]
 ): Promise<boolean> {
-  if (Number(order.inventory_deducted ?? 0) !== 1) {
-    return false;
-  }
-
-  for (const item of items) {
-    await conn.execute(
-      `UPDATE einar_product_inventory
-       SET stock_qty = stock_qty + ?
-       WHERE product_id = ? AND size_code = ? AND colour_name = ?`,
-      [item.quantity, item.product_id, item.size_code, item.colour_name]
-    );
-  }
-
-  await conn.execute(
-    `UPDATE einar_orders SET inventory_deducted = 0 WHERE id = ?`,
-    [order.id]
-  );
-
-  return true;
+  return applyOrderInventoryChangeInTx(conn, order, items, "restore");
 }
 
 /**
@@ -183,8 +222,11 @@ export async function finalizePaidOrder(opts: {
     );
 
     const wasPaid = order.payment_status === "paid";
+    const wasCancelled = order.order_status === "cancelled";
 
-    await deductOrderInventoryInTx(conn, order, itemRows);
+    const inventoryDeductedNow = !wasCancelled
+      ? await deductOrderInventoryInTx(conn, order, itemRows)
+      : false;
 
     if (!wasPaid) {
       await conn.execute(
@@ -230,6 +272,9 @@ export async function finalizePaidOrder(opts: {
     }
 
     await conn.commit();
+    if (inventoryDeductedNow) {
+      revalidateStorefrontInventory();
+    }
     committedOrder = {
       ...order,
       payment_status: "paid",
@@ -307,7 +352,11 @@ export async function finalizePaidOrder(opts: {
 export async function reconcilePendingOrder(
   order: OrderRecordRow
 ): Promise<boolean> {
-  if (order.payment_status === "paid" || !order.razorpay_order_id) {
+  if (
+    order.payment_status === "paid" ||
+    order.order_status === "cancelled" ||
+    !order.razorpay_order_id
+  ) {
     return order.payment_status === "paid";
   }
 

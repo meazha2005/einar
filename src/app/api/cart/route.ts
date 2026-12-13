@@ -46,11 +46,13 @@ async function fetchUserCart(userId: number) {
   const rows = await queryRows<CartJoinRow>(
     `SELECT c.id AS cart_id, c.product_id, c.size_code, c.colour_name, c.quantity,
             p.slug, p.sku_code, p.name, p.subtitle, p.price_inr, p.gsm, p.fit_type, p.swatch_hex, p.primary_image,
-            inv.stock_qty
+            COALESCE(inv_exact.stock_qty, inv_prod.stock_qty) AS stock_qty
      FROM einar_cart_items c
      JOIN einar_products p ON p.id = c.product_id
-     LEFT JOIN einar_product_inventory inv
-       ON inv.product_id = c.product_id AND inv.size_code = c.size_code AND inv.colour_name = c.colour_name
+     LEFT JOIN einar_product_inventory inv_exact
+       ON inv_exact.product_id = c.product_id AND inv_exact.size_code = c.size_code AND inv_exact.colour_name = c.colour_name
+     LEFT JOIN einar_product_inventory inv_prod
+       ON inv_prod.product_id = c.product_id AND inv_prod.size_code = c.size_code AND inv_prod.colour_name = p.colour_name
      WHERE c.user_id = ? AND p.is_active = 1
      ORDER BY c.created_at DESC`,
     [userId]
@@ -167,7 +169,9 @@ export async function PATCH(req: Request) {
     } else {
       const invRows = await queryRows<RowDataPacket>(
         `SELECT stock_qty FROM einar_product_inventory
-         WHERE product_id = ? AND size_code = ? AND colour_name = ? LIMIT 1`,
+         WHERE product_id = ? AND size_code = ?
+         ORDER BY (colour_name = ?) DESC, id ASC
+         LIMIT 1`,
         [data.productId, data.sizeCode, data.colourName]
       );
       const maxStock = Math.max(0, Number(invRows[0]?.stock_qty ?? 0));

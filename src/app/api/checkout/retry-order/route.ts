@@ -49,12 +49,22 @@ export async function POST(req: Request) {
 
     // Verify live inventory availability before reopening payment sheet
     const itemsWithStock = await queryRows<OrderStockRow>(
-      `SELECT oi.product_name, oi.size_code, oi.quantity, inv.stock_qty
+      `SELECT oi.product_name, oi.size_code, oi.quantity,
+              COALESCE(inv_exact.stock_qty, inv_fallback.stock_qty) AS stock_qty
        FROM einar_order_items oi
-       LEFT JOIN einar_product_inventory inv
-         ON inv.product_id = oi.product_id
-        AND inv.size_code = oi.size_code
-        AND inv.colour_name = oi.colour_name
+       LEFT JOIN einar_product_inventory inv_exact
+         ON inv_exact.product_id = oi.product_id
+        AND inv_exact.size_code = oi.size_code
+        AND inv_exact.colour_name = oi.colour_name
+       LEFT JOIN einar_product_inventory inv_fallback
+         ON inv_fallback.id = (
+           SELECT inv2.id
+           FROM einar_product_inventory inv2
+           WHERE inv2.product_id = oi.product_id
+             AND inv2.size_code = oi.size_code
+           ORDER BY inv2.id ASC
+           LIMIT 1
+         )
        WHERE oi.order_id = ?`,
       [order.id]
     );
@@ -79,9 +89,17 @@ export async function POST(req: Request) {
     if (gatewayOrderId) {
       try {
         const existingGw = await client.orders.fetch(gatewayOrderId);
-        if (
+        if (existingGw?.status === "paid") {
+          const settled = await reconcilePendingOrder(order);
+          if (settled) {
+            return NextResponse.json({
+              alreadyPaid: true,
+              orderId: Number(order.id),
+            });
+          }
+          needNewGatewayOrder = true;
+        } else if (
           !existingGw ||
-          existingGw.status === "paid" ||
           Number(existingGw.amount) !== amountPaise
         ) {
           needNewGatewayOrder = true;

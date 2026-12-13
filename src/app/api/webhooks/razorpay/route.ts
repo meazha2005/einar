@@ -2,7 +2,11 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { ensureDatabaseReady } from "@/lib/bootstrap";
 import { queryRows } from "@/lib/db";
-import { finalizePaidOrder, type OrderRecordRow } from "@/lib/orderPayment";
+import {
+  createGatewayClient,
+  finalizePaidOrder,
+  type OrderRecordRow,
+} from "@/lib/orderPayment";
 
 export async function POST(req: Request) {
   try {
@@ -41,9 +45,9 @@ export async function POST(req: Request) {
     const paymentEntity = payload.payload?.payment?.entity;
     const orderEntity = payload.payload?.order?.entity;
     const gatewayOrderId = paymentEntity?.order_id || orderEntity?.id;
-    const gatewayPaymentId = paymentEntity?.id;
+    let gatewayPaymentId = paymentEntity?.id;
 
-    if (!gatewayOrderId || !gatewayPaymentId) {
+    if (!gatewayOrderId) {
       return NextResponse.json({ ok: true });
     }
 
@@ -61,12 +65,32 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true });
     }
 
-    const paidPaise = Number(paymentEntity?.amount ?? orderEntity?.amount_paid ?? 0);
-    const currency = paymentEntity?.currency || orderEntity?.currency;
-    if (
-      paidPaise !== Number(order.total_inr) * 100 ||
-      currency !== "INR"
-    ) {
+    const expectedPaise = Number(order.total_inr) * 100;
+    let paidPaise = Number(paymentEntity?.amount ?? orderEntity?.amount_paid ?? 0);
+    let currency = paymentEntity?.currency || orderEntity?.currency;
+
+    if (!gatewayPaymentId && event === "order.paid") {
+      const { client } = createGatewayClient();
+      const orderPayments = await client.orders.fetchPayments(gatewayOrderId);
+      const capturedPayment = (orderPayments?.items ?? []).find(
+        (p) =>
+          p.status === "captured" &&
+          Number(p.amount) === expectedPaise &&
+          p.currency === "INR"
+      );
+      if (!capturedPayment) {
+        return NextResponse.json({ ok: true });
+      }
+      gatewayPaymentId = capturedPayment.id;
+      paidPaise = Number(capturedPayment.amount);
+      currency = capturedPayment.currency;
+    }
+
+    if (!gatewayPaymentId) {
+      return NextResponse.json({ ok: true });
+    }
+
+    if (paidPaise !== expectedPaise || currency !== "INR") {
       return NextResponse.json({ error: "Amount or currency mismatch." }, { status: 400 });
     }
 

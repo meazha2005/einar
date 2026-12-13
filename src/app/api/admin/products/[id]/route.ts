@@ -8,6 +8,7 @@ import { listProducts } from "@/lib/products";
 import { isSafeHttpOrPathUrl } from "@/lib/popup";
 import { handleApiError } from "@/lib/apiHelpers";
 import { normalizeProductTags } from "@/lib/format";
+import { revalidateStorefrontInventory } from "@/lib/storeRevalidation";
 
 const ProductUpdateSchema = z.object({
   slug: z.string().trim().min(2).max(120).regex(/^[a-z0-9-]+$/).optional(),
@@ -149,6 +150,10 @@ export async function PATCH(
           `UPDATE einar_product_inventory SET colour_name = ? WHERE product_id = ?`,
           [nextColour, productId]
         );
+        await conn.execute(
+          `UPDATE einar_cart_items SET colour_name = ? WHERE product_id = ?`,
+          [nextColour, productId]
+        );
       }
 
       if (data.stockBySize) {
@@ -163,6 +168,7 @@ export async function PATCH(
       }
 
       await conn.commit();
+      revalidateStorefrontInventory();
       const products = await listProducts({ includeInactive: true });
       return NextResponse.json({ products });
     } catch (innerErr) {

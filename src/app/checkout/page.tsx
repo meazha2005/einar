@@ -144,6 +144,7 @@ export default function CheckoutPage() {
         sessionId: getSessionId(),
         onSuccess: async () => {
           await refreshAuthAndData();
+          router.refresh();
           setPaying(false);
           router.replace(`/orders/${orderData.orderId}?paid=1`);
         },

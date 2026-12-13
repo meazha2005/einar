@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth";
 import { ensureDatabaseReady } from "@/lib/bootstrap";
 import { executeSql, queryRows } from "@/lib/db";
 import { handleApiError } from "@/lib/apiHelpers";
+import { revalidateStorefrontInventory } from "@/lib/storeRevalidation";
 
 const InventoryUpdateSchema = z.object({
   inventoryId: z.number().int().positive(),
@@ -57,6 +58,7 @@ export async function GET() {
   try {
     await requireAdmin();
     await ensureDatabaseReady();
+    revalidateStorefrontInventory();
     const items = await fetchInventoryList();
     return NextResponse.json({ items });
   } catch (err) {
@@ -83,6 +85,7 @@ export async function PATCH(req: Request) {
       );
     }
 
+    revalidateStorefrontInventory();
     const items = await fetchInventoryList();
     return NextResponse.json({ items });
   } catch (err) {

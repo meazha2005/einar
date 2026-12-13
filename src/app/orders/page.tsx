@@ -87,6 +87,7 @@ export default function OrdersPage() {
 
       if (data.alreadyPaid) {
         await refreshAuthAndData();
+        router.refresh();
         router.push(`/orders/${orderId}?paid=1`);
         return;
       }
@@ -102,6 +103,7 @@ export default function OrdersPage() {
         sessionId: getSessionId(),
         onSuccess: async () => {
           await refreshAuthAndData();
+          router.refresh();
           setRetryingOrderId(null);
           router.push(`/orders/${orderId}?paid=1`);
         },

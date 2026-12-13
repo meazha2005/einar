@@ -160,7 +160,7 @@ CREATE TABLE IF NOT EXISTS einar_order_items (
   product_id BIGINT UNSIGNED NOT NULL,
   sku_code VARCHAR(32) NOT NULL,
   product_name VARCHAR(160) NOT NULL,
-  product_image VARCHAR(255) NOT NULL,
+  product_image VARCHAR(500) NOT NULL,
   size_code VARCHAR(12) NOT NULL,
   colour_name VARCHAR(60) NOT NULL,
   unit_price_inr INT UNSIGNED NOT NULL,
@@ -210,6 +210,19 @@ CREATE TABLE IF NOT EXISTS einar_home_popup (
   redirect_url VARCHAR(500) NOT NULL DEFAULT '/shop',
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS einar_hero_banners (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  title VARCHAR(180) NOT NULL DEFAULT '',
+  image_url VARCHAR(500) NOT NULL,
+  redirect_url VARCHAR(500) NOT NULL DEFAULT '/shop',
+  sort_order INT NOT NULL DEFAULT 1,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_einar_hero_banners_active_sort (is_active, sort_order, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS einar_media_files (

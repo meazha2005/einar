@@ -140,6 +140,7 @@ function OrderInvoiceContent({
 
       if (data.alreadyPaid) {
         await refreshAuthAndData();
+        router.refresh();
         const fresh = await fetchOrder();
         if (fresh) setOrder(fresh);
         setRetrying(false);
@@ -158,6 +159,7 @@ function OrderInvoiceContent({
         sessionId: getSessionId(),
         onSuccess: async () => {
           await refreshAuthAndData();
+          router.refresh();
           const fresh = await fetchOrder();
           if (fresh) setOrder(fresh);
           setRetrying(false);

@@ -71,6 +71,21 @@ export function normalizeProductTags(badge?: string | null): string | null {
   return tags.length > 0 ? tags.join(", ") : null;
 }
 
+export function isNextImageConfigured(src: string): boolean {
+  if (src.startsWith("/")) return true;
+  try {
+    const parsed = new URL(src);
+    return (
+      parsed.protocol === "https:" &&
+      (parsed.hostname === "ztoitech.com" ||
+        parsed.hostname === "www.ztoitech.com") &&
+      parsed.pathname.startsWith("/einar/")
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function formatIndianDateTime(value: string | number | Date): string {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) {

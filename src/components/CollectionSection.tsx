@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
@@ -11,6 +11,7 @@ import { useMotionSettings } from "./MotionProvider";
 import { useStore } from "./StoreProvider";
 import { QuickViewModal } from "./QuickViewModal";
 import { ProductPrice, ProductTagPills } from "./ProductPrice";
+import { SizeSelector } from "./SizeSelector";
 
 interface CollectionSectionProps {
   products: ProductRecord[];
@@ -26,6 +27,9 @@ const CATEGORIES = [
 export function CollectionSection({ products }: CollectionSectionProps) {
   const { motionMode } = useMotionSettings();
   const { addToCart, wishlistIds, toggleWishlist, trackEvent } = useStore();
+  const [fetchedProducts, setFetchedProducts] = useState<ProductRecord[] | null>(
+    null
+  );
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedSizes, setSelectedSizes] = useState<Record<number, string>>({});
   const [justAddedId, setJustAddedId] = useState<number | null>(null);
@@ -33,10 +37,29 @@ export function CollectionSection({ products }: CollectionSectionProps) {
     null
   );
 
+  useEffect(() => {
+    let active = true;
+    fetch("/api/products?featured=1", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && Array.isArray(data?.products)) {
+          setFetchedProducts(data.products);
+        }
+      })
+      .catch(() => {
+        // retain SSR products on transient error
+      });
+    return () => {
+      active = false;
+    };
+  }, [products]);
+
+  const liveProducts = fetchedProducts ?? products;
+
   const filteredProducts = useMemo(() => {
-    if (selectedCategory === "all") return products;
-    return products.filter((p) => p.category === selectedCategory);
-  }, [products, selectedCategory]);
+    if (selectedCategory === "all") return liveProducts;
+    return liveProducts.filter((p) => p.category === selectedCategory);
+  }, [liveProducts, selectedCategory]);
 
   const getChosenSize = (product: ProductRecord) => {
     if (selectedSizes[product.id]) return selectedSizes[product.id];
@@ -260,33 +283,14 @@ export function CollectionSection({ products }: CollectionSectionProps) {
 
                       {/* Size Picker + Add CTA */}
                       <div className="mt-2.5 sm:mt-3.5">
-                        <div
-                          className="grid grid-cols-5 gap-1 sm:gap-1.5"
-                          role="group"
-                          aria-label={`Select size for ${product.name}`}
-                        >
-                          {product.sizes.map((size) => {
-                            const selected = chosenSize === size;
-                            const sStock =
-                              product.inventory.find((i) => i.sizeCode === size)
-                                ?.stockQty ?? 0;
-                            return (
-                              <button
-                                key={size}
-                                type="button"
-                                disabled={sStock <= 0}
-                                onClick={() => handleSizeSelect(product.id, size)}
-                                className={`min-h-[30px] rounded-md font-mono text-[10px] font-medium transition-colors disabled:opacity-35 sm:min-h-[36px] sm:rounded-lg sm:text-[11px] ${
-                                  selected
-                                    ? "bg-[#0d0e11] text-white"
-                                    : "bg-[#f2f3f5] text-[#262930] hover:bg-[#e5e7eb]"
-                                }`}
-                              >
-                                {size}
-                              </button>
-                            );
-                          })}
-                        </div>
+                        <SizeSelector
+                          sizes={product.sizes}
+                          inventory={product.inventory}
+                          selectedSize={chosenSize}
+                          onSelect={(size) => handleSizeSelect(product.id, size)}
+                          ariaLabel={`Select size for ${product.name}`}
+                          variant="card"
+                        />
 
                         <button
                           type="button"

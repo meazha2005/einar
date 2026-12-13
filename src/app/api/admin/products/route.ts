@@ -8,6 +8,7 @@ import { listProducts } from "@/lib/products";
 import { isSafeHttpOrPathUrl } from "@/lib/popup";
 import { handleApiError } from "@/lib/apiHelpers";
 import { normalizeProductTags } from "@/lib/format";
+import { revalidateStorefrontInventory } from "@/lib/storeRevalidation";
 
 const ProductCreateSchema = z.object({
   slug: z
@@ -134,6 +135,7 @@ export async function POST(req: Request) {
       }
 
       await conn.commit();
+      revalidateStorefrontInventory();
       const products = await listProducts({ includeInactive: true });
       return NextResponse.json({ productId, products }, { status: 201 });
     } catch (innerErr) {

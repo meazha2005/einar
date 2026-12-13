@@ -6,23 +6,19 @@ import { BrandTicker } from "@/components/BrandTicker";
 import { CollectionSection } from "@/components/CollectionSection";
 import { LookbookSection } from "@/components/LookbookSection";
 import { DatabaseRetryNotice } from "@/components/DatabaseRetryNotice";
-import { HomeOfferPopup } from "@/components/HomeOfferPopup";
 import { listProducts, type ProductRecord } from "@/lib/products";
-import { getHomePopupConfig } from "@/lib/popup";
+import { listHeroBanners, type HeroBannerRecord } from "@/lib/heroBanners";
 
-async function HomeOfferPopupLoader() {
+async function HeroSectionLoader() {
   await connection();
-  let popup = null;
+  let banners: HeroBannerRecord[] = [];
   try {
-    popup = await getHomePopupConfig();
+    banners = await listHeroBanners({ activeOnly: true });
   } catch (err) {
     unstable_rethrow(err);
-    return null;
+    banners = [];
   }
-  if (!popup?.isActive || !popup.imageUrl) {
-    return null;
-  }
-  return <HomeOfferPopup popup={popup} />;
+  return <HeroSection initialBanners={banners} />;
 }
 
 async function FeaturedCollectionLoader() {
@@ -78,12 +74,10 @@ function CollectionSkeleton() {
 export default function HomePage() {
   return (
     <main className="bg-[#f6f7f9] text-[#0b0c0e]">
-      <Suspense fallback={null}>
-        <HomeOfferPopupLoader />
-      </Suspense>
-
-      <div className="flex min-h-[calc(100dvh-4rem)] flex-col sm:min-h-[calc(100dvh-4.5rem)] lg:h-[calc(100dvh-4.5rem)] lg:max-h-[940px]">
-        <HeroSection />
+      <div className="flex min-h-[calc(100dvh-4rem)] flex-col sm:min-h-[calc(100dvh-4.5rem)] lg:min-h-[calc(100dvh-4.5rem)]">
+        <Suspense fallback={<HeroSection initialBanners={[]} />}>
+          <HeroSectionLoader />
+        </Suspense>
         <BrandTicker />
       </div>
 

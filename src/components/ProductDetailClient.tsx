@@ -18,6 +18,7 @@ import {
 import type { ProductRecord } from "@/lib/products";
 import { useStore } from "@/components/StoreProvider";
 import { ProductPrice, ProductTagPills } from "@/components/ProductPrice";
+import { SizeSelector } from "@/components/SizeSelector";
 
 export function ProductDetailClient({
   product,
@@ -239,55 +240,28 @@ export function ProductDetailClient({
               </div>
             </div>
 
-            {/* Size Selection with Live Stock */}
+            {/* Size Selection with Low-Stock Indicator (<= 10 Left) */}
             <div className="mt-6">
               <div className="mb-2 flex items-center justify-between text-xs">
                 <span className="font-mono font-semibold text-[#0b0c0e] uppercase">
                   Select Size
                 </span>
-                <span
-                  className={`font-mono ${
-                    stockCount <= 0
-                      ? "text-red-600"
-                      : stockCount <= 5
-                        ? "text-amber-700"
-                        : "text-[#5e6470]"
-                  }`}
-                >
-                  {stockCount <= 0
-                    ? "Out of Stock"
-                    : stockCount <= 5
-                      ? `Only ${stockCount} left in stock`
-                      : `${stockCount} available`}
-                </span>
+                {stockCount <= 0 && (
+                  <span className="font-mono text-red-600">Out of Stock</span>
+                )}
               </div>
 
-              <div className="grid grid-cols-5 gap-2">
-                {product.sizes.map((s) => {
-                  const sStock =
-                    product.inventory.find((i) => i.sizeCode === s)?.stockQty ??
-                    0;
-                  const active = size === s;
-                  return (
-                    <button
-                      key={s}
-                      type="button"
-                      disabled={sStock <= 0}
-                      onClick={() => {
-                        setSize(s);
-                        setQty(1);
-                      }}
-                      className={`min-h-[46px] rounded-xl font-mono text-sm font-semibold transition-all disabled:opacity-35 ${
-                        active
-                          ? "bg-[#0d0e11] text-white shadow-sm"
-                          : "border border-[#d6d9e0] bg-white text-[#0b0c0e] hover:border-[#0b0c0e]"
-                      }`}
-                    >
-                      {s}
-                    </button>
-                  );
-                })}
-              </div>
+              <SizeSelector
+                sizes={product.sizes}
+                inventory={product.inventory}
+                selectedSize={size}
+                onSelect={(s) => {
+                  setSize(s);
+                  setQty(1);
+                }}
+                ariaLabel={`Select size for ${product.name}`}
+                variant="detail"
+              />
             </div>
 
             {/* Quantity & Action Buttons */}
