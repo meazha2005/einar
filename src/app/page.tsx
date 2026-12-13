@@ -8,6 +8,7 @@ import { LookbookSection } from "@/components/LookbookSection";
 import { DatabaseRetryNotice } from "@/components/DatabaseRetryNotice";
 import { listProducts, type ProductRecord } from "@/lib/products";
 import { listHeroBanners, type HeroBannerRecord } from "@/lib/heroBanners";
+import { getCategoryLabelMap } from "@/lib/categories";
 
 async function HeroSectionLoader() {
   await connection();
@@ -24,9 +25,13 @@ async function HeroSectionLoader() {
 async function FeaturedCollectionLoader() {
   await connection();
   let products: ProductRecord[] = [];
+  let categoryLabels: Record<string, string> = {};
   let dbUnavailable = false;
   try {
-    products = await listProducts({ featuredOnly: true });
+    [products, categoryLabels] = await Promise.all([
+      listProducts({ featuredOnly: true }),
+      getCategoryLabelMap(),
+    ]);
   } catch (err) {
     unstable_rethrow(err);
     console.error("Home featured collection DB error:", err);
@@ -47,7 +52,9 @@ async function FeaturedCollectionLoader() {
     );
   }
 
-  return <CollectionSection products={products} />;
+  return (
+    <CollectionSection products={products} categoryLabels={categoryLabels} />
+  );
 }
 
 function CollectionSkeleton() {

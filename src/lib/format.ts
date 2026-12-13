@@ -86,6 +86,38 @@ export function isNextImageConfigured(src: string): boolean {
   }
 }
 
+const DEFAULT_CATEGORY_LABELS: Record<string, string> = {
+  boxy: "Relaxed Boxy",
+  tailored: "Regular Smart",
+  graphic: "Back Print",
+};
+
+export function toCategorySlug(raw: string): string {
+  return String(raw || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 60);
+}
+
+export function formatCategoryDisplayName(
+  slug: string,
+  customLabels?: Record<string, string>
+): string {
+  const cleaned = String(slug || "").trim();
+  if (!cleaned) return "";
+  const lower = cleaned.toLowerCase();
+  if (customLabels?.[lower]) return customLabels[lower];
+  if (customLabels?.[cleaned]) return customLabels[cleaned];
+  if (DEFAULT_CATEGORY_LABELS[lower]) return DEFAULT_CATEGORY_LABELS[lower];
+  return cleaned
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
 export function formatIndianDateTime(value: string | number | Date): string {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) {

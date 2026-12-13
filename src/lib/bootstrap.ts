@@ -11,6 +11,7 @@ declare global {
 const REQUIRED_TABLES = [
   "einar_users",
   "einar_addresses",
+  "einar_categories",
   "einar_products",
   "einar_product_inventory",
   "einar_cart_items",
@@ -404,6 +405,43 @@ async function runBootstrap(): Promise<void> {
             `INSERT INTO einar_hero_banners (title, image_url, redirect_url, sort_order, is_active)
              VALUES (?, ?, ?, ?, 1)`,
             [banner.title, banner.imageUrl, banner.redirectUrl, nextOrder++]
+          );
+        }
+      }
+    }
+
+    if (!existingNames.has("einar_categories")) {
+      const [catCountRows] = await pool.query<RowDataPacket[]>(
+        `SELECT COUNT(*) AS cnt FROM einar_categories`
+      );
+      if (Number(catCountRows[0]?.cnt ?? 0) === 0) {
+        const defaultCategories = [
+          { slug: "boxy", name: "Relaxed Boxy", sortOrder: 1 },
+          { slug: "tailored", name: "Regular Smart", sortOrder: 2 },
+          { slug: "graphic", name: "Back Print", sortOrder: 3 },
+        ];
+        for (const cat of defaultCategories) {
+          await pool.execute(
+            `INSERT IGNORE INTO einar_categories (slug, name, sort_order) VALUES (?, ?, ?)`,
+            [cat.slug, cat.name, cat.sortOrder]
+          );
+        }
+
+        const [usedCatRows] = await pool.query<RowDataPacket[]>(
+          `SELECT DISTINCT category FROM einar_products WHERE category IS NOT NULL AND category <> ''`
+        );
+        let extraSort = 4;
+        for (const row of usedCatRows) {
+          const raw = String(row.category || "").trim();
+          if (!raw) continue;
+          const label = raw
+            .split(/[-_\s]+/)
+            .filter(Boolean)
+            .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+            .join(" ");
+          await pool.execute(
+            `INSERT IGNORE INTO einar_categories (slug, name, sort_order) VALUES (?, ?, ?)`,
+            [raw, label, extraSort++]
           );
         }
       }

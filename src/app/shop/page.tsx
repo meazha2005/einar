@@ -2,15 +2,20 @@ import React, { Suspense } from "react";
 import { connection } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 import { listProducts, type ProductRecord } from "@/lib/products";
+import { getCategoryLabelMap } from "@/lib/categories";
 import { ShopClient } from "@/components/ShopClient";
 import { DatabaseRetryNotice } from "@/components/DatabaseRetryNotice";
 
 async function ShopContent() {
   await connection();
   let products: ProductRecord[] = [];
+  let categoryLabels: Record<string, string> = {};
   let dbUnavailable = false;
   try {
-    products = await listProducts();
+    [products, categoryLabels] = await Promise.all([
+      listProducts(),
+      getCategoryLabelMap(),
+    ]);
   } catch (err) {
     unstable_rethrow(err);
     console.error("Shop DB error:", err);
@@ -26,7 +31,9 @@ async function ShopContent() {
     );
   }
 
-  return <ShopClient initialProducts={products} />;
+  return (
+    <ShopClient initialProducts={products} categoryLabels={categoryLabels} />
+  );
 }
 
 export default function ShopPage() {

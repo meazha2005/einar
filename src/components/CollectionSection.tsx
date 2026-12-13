@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Check, Eye, Heart, Plus } from "lucide-react";
 import type { ProductRecord } from "@/lib/products";
+import { formatCategoryDisplayName } from "@/lib/format";
 import { RevealBlock } from "./RevealBlock";
 import { useMotionSettings } from "./MotionProvider";
 import { useStore } from "./StoreProvider";
@@ -15,21 +16,21 @@ import { SizeSelector } from "./SizeSelector";
 
 interface CollectionSectionProps {
   products: ProductRecord[];
+  categoryLabels?: Record<string, string>;
 }
 
-const CATEGORIES = [
-  { id: "all", label: "All Tees" },
-  { id: "boxy", label: "Relaxed Boxy" },
-  { id: "tailored", label: "Regular Smart" },
-  { id: "graphic", label: "Back Print" },
-];
-
-export function CollectionSection({ products }: CollectionSectionProps) {
+export function CollectionSection({
+  products,
+  categoryLabels = {},
+}: CollectionSectionProps) {
   const { motionMode } = useMotionSettings();
   const { addToCart, wishlistIds, toggleWishlist, trackEvent } = useStore();
   const [fetchedProducts, setFetchedProducts] = useState<ProductRecord[] | null>(
     null
   );
+  const [fetchedLabels, setFetchedLabels] = useState<
+    Record<string, string> | null
+  >(null);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedSizes, setSelectedSizes] = useState<Record<number, string>>({});
   const [justAddedId, setJustAddedId] = useState<number | null>(null);
@@ -42,8 +43,21 @@ export function CollectionSection({ products }: CollectionSectionProps) {
     fetch("/api/products?featured=1", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (active && Array.isArray(data?.products)) {
+        if (!active) return;
+        if (Array.isArray(data?.products)) {
           setFetchedProducts(data.products);
+        }
+        if (Array.isArray(data?.filters?.categoryOptions)) {
+          const map: Record<string, string> = {};
+          for (const opt of data.filters.categoryOptions as {
+            slug: string;
+            name: string;
+          }[]) {
+            if (opt.slug && opt.name) {
+              map[opt.slug.toLowerCase()] = opt.name;
+            }
+          }
+          setFetchedLabels(map);
         }
       })
       .catch(() => {
@@ -55,6 +69,27 @@ export function CollectionSection({ products }: CollectionSectionProps) {
   }, [products]);
 
   const liveProducts = fetchedProducts ?? products;
+  const activeLabels = useMemo(
+    () => ({ ...categoryLabels, ...(fetchedLabels ?? {}) }),
+    [categoryLabels, fetchedLabels]
+  );
+
+  const categoryTabs = useMemo(() => {
+    const seen = new Set<string>();
+    const tabs: { id: string; label: string }[] = [
+      { id: "all", label: "All Tees" },
+    ];
+    for (const p of liveProducts) {
+      const slug = String(p.category || "").trim();
+      if (!slug || seen.has(slug)) continue;
+      seen.add(slug);
+      tabs.push({
+        id: slug,
+        label: formatCategoryDisplayName(slug, activeLabels),
+      });
+    }
+    return tabs;
+  }, [liveProducts, activeLabels]);
 
   const filteredProducts = useMemo(() => {
     if (selectedCategory === "all") return liveProducts;
@@ -105,7 +140,7 @@ export function CollectionSection({ products }: CollectionSectionProps) {
 
             <div className="flex flex-col items-start gap-3 md:items-end">
               <div className="no-scrollbar -mx-3 flex items-center gap-1.5 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0 md:pb-0">
-                {CATEGORIES.map((cat) => {
+                {categoryTabs.map((cat) => {
                   const active = selectedCategory === cat.id;
                   return (
                     <button

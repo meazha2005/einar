@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, Heart, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import type { ProductRecord } from "@/lib/products";
+import { formatCategoryDisplayName } from "@/lib/format";
 import { useStore } from "@/components/StoreProvider";
 import { RevealBlock } from "@/components/RevealBlock";
 import { ProductPrice, ProductTagPills } from "@/components/ProductPrice";
@@ -13,13 +14,18 @@ import { SizeSelector } from "@/components/SizeSelector";
 
 export function ShopClient({
   initialProducts,
+  categoryLabels = {},
 }: {
   initialProducts: ProductRecord[];
+  categoryLabels?: Record<string, string>;
 }) {
   const searchParams = useSearchParams();
   const { addToCart, wishlistIds, toggleWishlist, trackEvent } = useStore();
 
   const [products, setProducts] = useState<ProductRecord[]>(initialProducts);
+  const [liveCategoryOptions, setLiveCategoryOptions] = useState<
+    { slug: string; name: string }[] | null
+  >(null);
   const [loading, setLoading] = useState(false);
 
   const [category, setCategory] = useState(
@@ -35,6 +41,29 @@ export function ShopClient({
   const [selectedSizes, setSelectedSizes] = useState<Record<number, string>>({});
   const [justAddedId, setJustAddedId] = useState<number | null>(null);
 
+  const allCategoryOptions = useMemo(() => {
+    if (liveCategoryOptions && liveCategoryOptions.length > 0) {
+      return liveCategoryOptions;
+    }
+    const seen = new Set<string>();
+    const opts: { slug: string; name: string }[] = [];
+    for (const p of initialProducts) {
+      const slug = String(p.category || "").trim();
+      if (!slug || seen.has(slug)) continue;
+      seen.add(slug);
+      opts.push({
+        slug,
+        name: formatCategoryDisplayName(slug, categoryLabels),
+      });
+    }
+    if (category !== "all" && !seen.has(category)) {
+      opts.push({
+        slug: category,
+        name: formatCategoryDisplayName(category, categoryLabels),
+      });
+    }
+    return opts;
+  }, [liveCategoryOptions, initialProducts, categoryLabels, category]);
   const allCollections = useMemo(
     () => Array.from(new Set(initialProducts.map((p) => p.collectionName))),
     [initialProducts]
@@ -61,6 +90,9 @@ export function ShopClient({
       if (res.ok) {
         const data = await res.json();
         setProducts(data.products || []);
+        if (Array.isArray(data.filters?.categoryOptions)) {
+          setLiveCategoryOptions(data.filters.categoryOptions);
+        }
       }
     } finally {
       setLoading(false);
@@ -172,9 +204,11 @@ export function ShopClient({
               className="mt-1.5 min-h-[40px] w-full rounded-xl border border-[#d6d9e0] bg-[#f6f7f9] px-3 text-xs font-medium text-[#0b0c0e]"
             >
               <option value="all">All Categories</option>
-              <option value="boxy">Relaxed Boxy</option>
-              <option value="tailored">Regular Smart</option>
-              <option value="graphic">Back Print</option>
+              {allCategoryOptions.map((cat) => (
+                <option key={cat.slug} value={cat.slug}>
+                  {cat.name}
+                </option>
+              ))}
             </select>
           </div>
 

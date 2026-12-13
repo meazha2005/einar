@@ -4,7 +4,9 @@ import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import { Loader2, Pencil, Plus, Tag, Trash2, Upload, X } from "lucide-react";
 import type { ProductRecord } from "@/lib/products";
+import type { ProductCategoryRecord } from "@/lib/categories";
 import {
+  formatCategoryDisplayName,
   formatInr,
   getProductDiscount,
   normalizeProductTags,
@@ -123,14 +125,28 @@ function normalizeHexForPicker(hex: string): string {
 export default function AdminProductsPage() {
   const { user, authLoading } = useStore();
   const [products, setProducts] = useState<ProductRecord[]>([]);
+  const [categories, setCategories] = useState<ProductCategoryRecord[]>([]);
   const [uploadedMedia, setUploadedMedia] = useState<UploadedMediaOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [showManageCategories, setShowManageCategories] = useState(false);
+  const [showInlineNewCat, setShowInlineNewCat] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [savingCategory, setSavingCategory] = useState(false);
+  const [catError, setCatError] = useState("");
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
+
+  const categoryLabelMap = React.useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const c of categories) {
+      map[c.slug.toLowerCase()] = c.name;
+    }
+    return map;
+  }, [categories]);
 
   const activeFormTags = parseProductTags(form.badge);
   const parsedFormCompareAt = form.compareAtInr.trim()
@@ -161,13 +177,17 @@ export default function AdminProductsPage() {
       fetch("/api/admin/products", { cache: "no-store" }).then((res) =>
         res.ok ? res.json() : null
       ),
+      fetch("/api/admin/categories", { cache: "no-store" }).then((res) =>
+        res.ok ? res.json() : null
+      ),
       fetch("/api/admin/upload?category=product", { cache: "no-store" }).then(
         (res) => (res.ok ? res.json() : null)
       ),
     ])
-      .then(([prodData, mediaData]) => {
+      .then(([prodData, catData, mediaData]) => {
         if (!active) return;
         if (prodData) setProducts(prodData.products || []);
+        if (catData) setCategories(catData.categories || []);
         if (mediaData) setUploadedMedia(mediaData.files || []);
       })
       .finally(() => {
@@ -232,8 +252,11 @@ export default function AdminProductsPage() {
 
   const openCreate = () => {
     setErr("");
+    setCatError("");
+    setShowInlineNewCat(false);
     setForm({
       ...EMPTY_FORM,
+      category: categories[0]?.slug || EMPTY_FORM.category,
       skuCode: getNextSkuCode(products),
     });
     setModalOpen(true);
@@ -241,6 +264,8 @@ export default function AdminProductsPage() {
 
   const openEdit = (p: ProductRecord) => {
     setErr("");
+    setCatError("");
+    setShowInlineNewCat(false);
     const stockMap: Record<string, number> = {};
     for (const s of p.sizes) {
       stockMap[s] = p.inventory.find((i) => i.sizeCode === s)?.stockQty ?? 0;
@@ -270,6 +295,66 @@ export default function AdminProductsPage() {
       isActive: p.isActive,
     });
     setModalOpen(true);
+  };
+
+  const handleAddCategory = async (selectInModal: boolean) => {
+    const cleaned = newCategoryName.trim();
+    setCatError("");
+    if (cleaned.length < 2) {
+      setCatError("Category name must be at least 2 characters.");
+      return;
+    }
+
+    setSavingCategory(true);
+    try {
+      const res = await fetch("/api/admin/categories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: cleaned }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCatError(data?.error || "Could not create category.");
+        return;
+      }
+
+      if (Array.isArray(data.categories)) {
+        setCategories(data.categories);
+      }
+      if (selectInModal && data.category?.slug) {
+        setForm((prev) => ({ ...prev, category: data.category.slug }));
+        setShowInlineNewCat(false);
+      }
+      setNewCategoryName("");
+      setMsg(
+        data.alreadyExists
+          ? `Category "${data.category?.name || cleaned}" selected.`
+          : `Category "${data.category?.name || cleaned}" added.`
+      );
+    } catch {
+      setCatError("Network error while creating category.");
+    } finally {
+      setSavingCategory(false);
+    }
+  };
+
+  const handleDeleteCategory = async (cat: ProductCategoryRecord) => {
+    setCatError("");
+    setMsg("");
+    try {
+      const res = await fetch(`/api/admin/categories/${cat.id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCatError(data?.error || "Could not delete category.");
+        return;
+      }
+      setCategories(data.categories || []);
+      setMsg(`Category "${cat.name}" removed.`);
+    } catch {
+      setCatError("Network error while removing category.");
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -347,6 +432,12 @@ export default function AdminProductsPage() {
       setProducts(data.products || []);
       setModalOpen(false);
       setMsg(form.id ? "Product updated." : "New product created.");
+      fetch("/api/admin/categories", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((c) => {
+          if (Array.isArray(c?.categories)) setCategories(c.categories);
+        })
+        .catch(() => {});
     } finally {
       setSaving(false);
     }
@@ -361,6 +452,12 @@ export default function AdminProductsPage() {
     if (res.ok) {
       setProducts(data.products || []);
       setMsg(data.message || "Product removed.");
+      fetch("/api/admin/categories", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((c) => {
+          if (Array.isArray(c?.categories)) setCategories(c.categories);
+        })
+        .catch(() => {});
     }
   };
 
@@ -376,15 +473,103 @@ export default function AdminProductsPage() {
           </h1>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreate}
-          className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#0d0e11] px-5 text-xs font-semibold tracking-wider text-white uppercase"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Add New T-Shirt</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              setCatError("");
+              setShowManageCategories((v) => !v);
+            }}
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-[#d6d9e0] bg-white px-4 text-xs font-semibold tracking-wider text-[#0b0c0e] uppercase hover:border-[#0b0c0e]"
+          >
+            <span>Categories ({categories.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#0d0e11] px-5 text-xs font-semibold tracking-wider text-white uppercase"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Add New T-Shirt</span>
+          </button>
+        </div>
       </div>
+
+      {showManageCategories && (
+        <div className="rounded-3xl border border-[#dfe2e7] bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eceef1] pb-3">
+            <div>
+              <h2 className="font-display text-base font-bold text-[#0b0c0e]">
+                Manage Product Categories
+              </h2>
+              <p className="text-xs text-[#5e6470]">
+                Add custom categories and select them for any t-shirt.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowManageCategories(false)}
+              className="rounded-full border border-[#d6d9e0] px-3 py-1 font-mono text-[10px] font-semibold text-[#5e6470] uppercase hover:text-[#0b0c0e]"
+            >
+              Close
+            </button>
+          </div>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            <input
+              type="text"
+              value={newCategoryName}
+              onChange={(e) => setNewCategoryName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleAddCategory(false);
+                }
+              }}
+              placeholder="New category name (e.g. Oversized, Polo, Hoodies)"
+              maxLength={60}
+              className="min-h-[40px] flex-1 rounded-xl border border-[#d6d9e0] px-3.5 text-sm sm:max-w-sm"
+            />
+            <button
+              type="button"
+              disabled={savingCategory}
+              onClick={() => handleAddCategory(false)}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#0d0e11] px-4 text-xs font-semibold text-white uppercase disabled:opacity-50"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>{savingCategory ? "Adding..." : "Add Category"}</span>
+            </button>
+          </div>
+
+          {catError && (
+            <p className="mt-2 text-xs font-medium text-red-600">{catError}</p>
+          )}
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            {categories.map((cat) => (
+              <div
+                key={cat.slug}
+                className="inline-flex items-center gap-2 rounded-full border border-[#dfe2e7] bg-[#f8f9fb] px-3 py-1.5 text-xs"
+              >
+                <span className="font-semibold text-[#0b0c0e]">{cat.name}</span>
+                <span className="font-mono text-[10px] text-[#5e6470]">
+                  ({cat.productCount})
+                </span>
+                {cat.id > 0 && cat.productCount === 0 && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteCategory(cat)}
+                    aria-label={`Delete category ${cat.name}`}
+                    className="ml-0.5 text-[#888f9c] hover:text-red-600"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {msg && (
         <div className="rounded-2xl border border-[#dfe2e7] bg-white px-4 py-3 font-mono text-xs text-[#0b0c0e]">
@@ -441,6 +626,7 @@ export default function AdminProductsPage() {
                       {p.name}
                     </h2>
                     <p className="text-xs text-[#5e6470]">
+                      {formatCategoryDisplayName(p.category, categoryLabelMap)} •{" "}
                       {p.colourName} • {p.fitType}
                     </p>
                     <div className="mt-2 flex flex-wrap items-baseline gap-2">
@@ -590,9 +776,21 @@ export default function AdminProductsPage() {
                   />
                 </div>
                 <div>
-                  <label className="font-mono text-[10px] font-semibold text-[#5e6470] uppercase">
-                    Category
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="font-mono text-[10px] font-semibold text-[#5e6470] uppercase">
+                      Category
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCatError("");
+                        setShowInlineNewCat((v) => !v);
+                      }}
+                      className="font-mono text-[10px] font-semibold text-[#0b0c0e] underline hover:opacity-75"
+                    >
+                      {showInlineNewCat ? "Cancel New" : "+ Add Category"}
+                    </button>
+                  </div>
                   <select
                     value={form.category}
                     onChange={(e) =>
@@ -600,10 +798,57 @@ export default function AdminProductsPage() {
                     }
                     className="mt-1 min-h-[40px] w-full rounded-xl border border-[#d6d9e0] px-3 text-sm"
                   >
-                    <option value="boxy">boxy</option>
-                    <option value="tailored">tailored</option>
-                    <option value="graphic">graphic</option>
+                    {categories.map((cat) => (
+                      <option key={cat.slug} value={cat.slug}>
+                        {cat.name}
+                      </option>
+                    ))}
+                    {form.category &&
+                      !categories.some(
+                        (c) =>
+                          c.slug.toLowerCase() === form.category.toLowerCase()
+                      ) && (
+                        <option value={form.category}>
+                          {formatCategoryDisplayName(
+                            form.category,
+                            categoryLabelMap
+                          )}
+                        </option>
+                      )}
                   </select>
+                  {showInlineNewCat && (
+                    <div className="mt-2 rounded-xl border border-[#dfe2e7] bg-[#f8f9fb] p-2.5">
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={newCategoryName}
+                          onChange={(e) => setNewCategoryName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleAddCategory(true);
+                            }
+                          }}
+                          placeholder="Type new category name..."
+                          maxLength={60}
+                          className="min-h-[36px] flex-1 rounded-lg border border-[#d6d9e0] bg-white px-2.5 text-xs"
+                        />
+                        <button
+                          type="button"
+                          disabled={savingCategory}
+                          onClick={() => handleAddCategory(true)}
+                          className="min-h-[36px] shrink-0 rounded-lg bg-[#0d0e11] px-3 font-mono text-[10px] font-semibold text-white uppercase disabled:opacity-50"
+                        >
+                          {savingCategory ? "..." : "Add & Select"}
+                        </button>
+                      </div>
+                      {catError && (
+                        <p className="mt-1.5 text-[11px] font-medium text-red-600">
+                          {catError}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <div>
                   <label className="font-mono text-[10px] font-semibold text-[#5e6470] uppercase">
