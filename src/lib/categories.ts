@@ -76,3 +76,36 @@ export async function getCategoryLabelMap(): Promise<Record<string, string>> {
   }
   return map;
 }
+
+export async function listActiveStoreCategories(): Promise<
+  { slug: string; name: string }[]
+> {
+  await ensureDatabaseReady();
+
+  const rows = await queryRows<RowDataPacket>(
+    `SELECT DISTINCT c.slug, c.name, c.sort_order, c.id
+     FROM einar_categories c
+     INNER JOIN einar_products p ON p.category = c.slug AND p.is_active = 1
+     ORDER BY c.sort_order ASC, c.id ASC`
+  );
+
+  const result: { slug: string; name: string }[] = rows.map((r) => ({
+    slug: String(r.slug),
+    name: String(r.name),
+  }));
+
+  const seen = new Set(result.map((c) => c.slug.toLowerCase()));
+  const extraRows = await queryRows<RowDataPacket>(
+    `SELECT DISTINCT category
+     FROM einar_products
+     WHERE is_active = 1 AND category IS NOT NULL AND category <> ''`
+  );
+  for (const row of extraRows) {
+    const slug = String(row.category || "").trim();
+    if (!slug || seen.has(slug.toLowerCase())) continue;
+    seen.add(slug.toLowerCase());
+    result.push({ slug, name: formatCategoryDisplayName(slug) });
+  }
+
+  return result;
+}

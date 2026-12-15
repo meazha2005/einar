@@ -28,9 +28,13 @@ export function ShopClient({
   >(null);
   const [loading, setLoading] = useState(false);
 
-  const [category, setCategory] = useState(
-    searchParams.get("category") || "all"
-  );
+  const urlCategory = searchParams.get("category") || "all";
+  const [prevUrlCategory, setPrevUrlCategory] = useState(urlCategory);
+  const [category, setCategory] = useState(urlCategory);
+  if (urlCategory !== prevUrlCategory) {
+    setPrevUrlCategory(urlCategory);
+    setCategory(urlCategory);
+  }
   const [collection, setCollection] = useState("all");
   const [colour, setColour] = useState("all");
   const [size, setSize] = useState("all");

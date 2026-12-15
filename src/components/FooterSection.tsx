@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -18,8 +18,31 @@ export function FooterSection() {
     "idle"
   );
   const [errMsg, setErrMsg] = useState("");
+  const [shopCategories, setShopCategories] = useState<
+    { slug: string; name: string }[]
+  >([]);
 
-  if (pathname?.startsWith("/admin")) {
+  const isAdminRoute = Boolean(pathname?.startsWith("/admin"));
+
+  useEffect(() => {
+    if (isAdminRoute) return;
+    let active = true;
+    fetch("/api/categories", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && Array.isArray(data?.categories)) {
+          setShopCategories(data.categories);
+        }
+      })
+      .catch(() => {
+        // ignore transient category load errors
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAdminRoute, pathname]);
+
+  if (isAdminRoute) {
     return null;
   }
 
@@ -171,27 +194,16 @@ export function FooterSection() {
                       All T-Shirts
                     </Link>
                   </li>
-                  <li>
-                    <Link href="/shop?category=boxy" className="hover:text-white">
-                      Relaxed Boxy
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href="/shop?category=tailored"
-                      className="hover:text-white"
-                    >
-                      Regular Smart
-                    </Link>
-                  </li>
-                  <li>
-                    <Link
-                      href="/shop?category=graphic"
-                      className="hover:text-white"
-                    >
-                      Back Print Tees
-                    </Link>
-                  </li>
+                  {shopCategories.map((cat) => (
+                    <li key={cat.slug}>
+                      <Link
+                        href={`/shop?category=${encodeURIComponent(cat.slug)}`}
+                        className="hover:text-white"
+                      >
+                        {cat.name}
+                      </Link>
+                    </li>
+                  ))}
                 </ul>
               </div>
 
