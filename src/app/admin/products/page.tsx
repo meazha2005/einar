@@ -254,12 +254,36 @@ export default function AdminProductsPage() {
     setErr("");
     setCatError("");
     setShowInlineNewCat(false);
+    const defaultCat = categories[0];
     setForm({
       ...EMPTY_FORM,
-      category: categories[0]?.slug || EMPTY_FORM.category,
+      category: defaultCat?.slug || EMPTY_FORM.category,
+      fitType: defaultCat?.name || EMPTY_FORM.fitType,
       skuCode: getNextSkuCode(products),
     });
     setModalOpen(true);
+  };
+
+  const syncFitTypeForCategory = (
+    currentFit: string,
+    prevSlug: string,
+    nextSlug: string,
+    nextLabelOverride?: string,
+    labelMapOverride?: Record<string, string>
+  ) => {
+    const map = labelMapOverride ?? categoryLabelMap;
+    const prevLabel = formatCategoryDisplayName(prevSlug, map);
+    const nextLabel =
+      nextLabelOverride || formatCategoryDisplayName(nextSlug, map);
+    const trimmedFit = currentFit.trim();
+    if (
+      !trimmedFit ||
+      trimmedFit.toLowerCase() === prevLabel.toLowerCase() ||
+      trimmedFit.toLowerCase() === "relaxed boxy"
+    ) {
+      return nextLabel;
+    }
+    return currentFit;
   };
 
   const openEdit = (p: ProductRecord) => {
@@ -318,11 +342,30 @@ export default function AdminProductsPage() {
         return;
       }
 
+      const nextCategories: ProductCategoryRecord[] = Array.isArray(
+        data.categories
+      )
+        ? data.categories
+        : categories;
       if (Array.isArray(data.categories)) {
-        setCategories(data.categories);
+        setCategories(nextCategories);
       }
       if (selectInModal && data.category?.slug) {
-        setForm((prev) => ({ ...prev, category: data.category.slug }));
+        const nextMap: Record<string, string> = {};
+        for (const c of nextCategories) {
+          nextMap[c.slug.toLowerCase()] = c.name;
+        }
+        setForm((prev) => ({
+          ...prev,
+          category: data.category.slug,
+          fitType: syncFitTypeForCategory(
+            prev.fitType,
+            prev.category,
+            data.category.slug,
+            data.category.name,
+            nextMap
+          ),
+        }));
         setShowInlineNewCat(false);
       }
       setNewCategoryName("");
@@ -793,9 +836,18 @@ export default function AdminProductsPage() {
                   </div>
                   <select
                     value={form.category}
-                    onChange={(e) =>
-                      setForm({ ...form, category: e.target.value })
-                    }
+                    onChange={(e) => {
+                      const nextSlug = e.target.value;
+                      setForm((prev) => ({
+                        ...prev,
+                        category: nextSlug,
+                        fitType: syncFitTypeForCategory(
+                          prev.fitType,
+                          prev.category,
+                          nextSlug
+                        ),
+                      }));
+                    }}
                     className="mt-1 min-h-[40px] w-full rounded-xl border border-[#d6d9e0] px-3 text-sm"
                   >
                     {categories.map((cat) => (
@@ -861,6 +913,21 @@ export default function AdminProductsPage() {
                     onChange={(e) =>
                       setForm({ ...form, collectionName: e.target.value })
                     }
+                    className="mt-1 min-h-[40px] w-full rounded-xl border border-[#d6d9e0] px-3 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="font-mono text-[10px] font-semibold text-[#5e6470] uppercase">
+                    Fit Type (Shown on Product Page)
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={form.fitType}
+                    onChange={(e) =>
+                      setForm({ ...form, fitType: e.target.value })
+                    }
+                    placeholder="e.g. Oversized, Relaxed Boxy"
                     className="mt-1 min-h-[40px] w-full rounded-xl border border-[#d6d9e0] px-3 text-sm"
                   />
                 </div>
