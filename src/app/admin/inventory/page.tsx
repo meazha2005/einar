@@ -10,6 +10,8 @@ interface InventoryRow {
   productId: number;
   skuCode: string;
   productName: string;
+  categoryName?: string;
+  fitType?: string;
   colourName: string;
   sizeCode: string;
   stockQty: number;
@@ -134,9 +136,28 @@ export default function AdminInventoryPage() {
                             className="object-cover"
                           />
                         </div>
-                        <span className="font-semibold text-[#0b0c0e]">
-                          {row.productName}
-                        </span>
+                        <div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-semibold text-[#0b0c0e]">
+                              {row.productName}
+                            </span>
+                            {!row.isActive && (
+                              <span className="rounded bg-zinc-200 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-zinc-700 uppercase">
+                                Hidden
+                              </span>
+                            )}
+                          </div>
+                          {row.categoryName && (
+                            <p className="font-mono text-[10px] text-[#5e6470]">
+                              {row.categoryName}
+                              {row.fitType &&
+                              row.fitType.trim().toLowerCase() !==
+                                row.categoryName.toLowerCase()
+                                ? ` • ${row.fitType}`
+                                : ""}
+                            </p>
+                          )}
+                        </div>
                       </div>
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-[#5e6470]">

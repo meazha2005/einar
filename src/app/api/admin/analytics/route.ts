@@ -3,6 +3,8 @@ import type { RowDataPacket } from "mysql2";
 import { requireAdmin } from "@/lib/auth";
 import { ensureDatabaseReady } from "@/lib/bootstrap";
 import { queryRows } from "@/lib/db";
+import { getCategoryLabelMap } from "@/lib/categories";
+import { formatCategoryDisplayName } from "@/lib/format";
 import { handleApiError } from "@/lib/apiHelpers";
 
 export async function GET() {
@@ -70,22 +72,33 @@ export async function GET() {
        LIMIT 6`
     );
 
-    // 4. Category Revenue Breakdown (paid + partial direct orders)
-    const categorySales = await queryRows<RowDataPacket>(
-      `SELECT cats.category,
-              COALESCE(SUM(paid_items.quantity), 0) AS units,
-              COALESCE(SUM(paid_items.line_total_inr), 0) AS revenue_inr
-       FROM (SELECT DISTINCT category FROM einar_products) cats
-       LEFT JOIN (
-         SELECT p.category, oi.quantity, oi.line_total_inr
-         FROM einar_order_items oi
-         JOIN einar_products p ON p.id = oi.product_id
-         JOIN einar_orders o ON o.id = oi.order_id
-         WHERE o.payment_status IN ('paid', 'partial')
-       ) paid_items ON paid_items.category = cats.category
-       GROUP BY cats.category
-       ORDER BY revenue_inr DESC, cats.category ASC`
-    );
+    // 4. Category Revenue Breakdown (active categories or categories with paid orders)
+    const [categorySales, categoryLabels] = await Promise.all([
+      queryRows<RowDataPacket>(
+        `SELECT cats.category,
+                COALESCE(SUM(paid_items.quantity), 0) AS units,
+                COALESCE(SUM(paid_items.line_total_inr), 0) AS revenue_inr
+         FROM (
+           SELECT DISTINCT category FROM einar_products WHERE is_active = 1
+           UNION
+           SELECT DISTINCT p.category
+           FROM einar_order_items oi
+           JOIN einar_products p ON p.id = oi.product_id
+           JOIN einar_orders o ON o.id = oi.order_id
+           WHERE o.payment_status IN ('paid', 'partial')
+         ) cats
+         LEFT JOIN (
+           SELECT p.category, oi.quantity, oi.line_total_inr
+           FROM einar_order_items oi
+           JOIN einar_products p ON p.id = oi.product_id
+           JOIN einar_orders o ON o.id = oi.order_id
+           WHERE o.payment_status IN ('paid', 'partial')
+         ) paid_items ON paid_items.category = cats.category
+         GROUP BY cats.category
+         ORDER BY revenue_inr DESC, cats.category ASC`
+      ),
+      getCategoryLabelMap(),
+    ]);
 
     // 5. Website Analytics Summary
     const [trafficRow] = await queryRows<RowDataPacket>(
@@ -183,11 +196,15 @@ export async function GET() {
         unitsSold: Number(p.units_sold),
         revenueInr: Number(p.revenue_inr),
       })),
-      categorySales: categorySales.map((c) => ({
-        category: String(c.category),
-        units: Number(c.units),
-        revenueInr: Number(c.revenue_inr),
-      })),
+      categorySales: categorySales.map((c) => {
+        const slug = String(c.category);
+        return {
+          category: slug,
+          categoryLabel: formatCategoryDisplayName(slug, categoryLabels),
+          units: Number(c.units),
+          revenueInr: Number(c.revenue_inr),
+        };
+      }),
       website: {
         pageViews: Number(trafficRow?.page_views ?? 0),
         uniqueSessions: Number(trafficRow?.unique_sessions ?? 0),

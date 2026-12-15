@@ -23,7 +23,7 @@ const ProductCreateSchema = z.object({
   description: z.string().trim().min(10),
   category: z.string().trim().min(2).max(60),
   collectionName: z.string().trim().min(2).max(80).default("Monolith Drop 01"),
-  fitType: z.string().trim().min(2).max(60).default("Relaxed Boxy"),
+  fitType: z.string().trim().min(2).max(60).default("Oversized"),
   gsm: z.number().int().min(120).max(600).default(320),
   colourName: z.string().trim().min(2).max(60),
   swatchHex: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).default("#111215"),

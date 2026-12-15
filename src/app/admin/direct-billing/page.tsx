@@ -17,14 +17,17 @@ import {
 } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import type { ProductRecord } from "@/lib/products";
+import type { ProductCategoryRecord } from "@/lib/categories";
 import {
   INDIAN_STATES,
   buildOrderWhatsAppMessage,
   calculateOrderTotals,
+  formatCategoryDisplayName,
   formatIndianDateTime,
   formatIndianWhatsAppPhone,
   formatInr,
   formatOrderPaymentBreakdown,
+  getProductDiscount,
 } from "@/lib/format";
 
 interface BillLineItem {
@@ -82,6 +85,9 @@ interface CreatedDirectOrder {
 export default function AdminDirectBillingPage() {
   const { user, authLoading } = useStore();
   const [products, setProducts] = useState<ProductRecord[]>([]);
+  const [categoryLabels, setCategoryLabels] = useState<Record<string, string>>(
+    {}
+  );
   const [loadingProducts, setLoadingProducts] = useState(true);
   const [search, setSearch] = useState("");
 
@@ -139,11 +145,25 @@ export default function AdminDirectBillingPage() {
   useEffect(() => {
     if (authLoading || user?.role !== "admin") return;
     let active = true;
-    fetch("/api/admin/products", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (active && data) {
-          setProducts(data.products || []);
+    Promise.all([
+      fetch("/api/admin/products", { cache: "no-store" }).then((res) =>
+        res.ok ? res.json() : null
+      ),
+      fetch("/api/admin/categories", { cache: "no-store" }).then((res) =>
+        res.ok ? res.json() : null
+      ),
+    ])
+      .then(([prodData, catData]) => {
+        if (!active) return;
+        if (prodData) {
+          setProducts(prodData.products || []);
+        }
+        if (Array.isArray(catData?.categories)) {
+          const map: Record<string, string> = {};
+          for (const c of catData.categories as ProductCategoryRecord[]) {
+            map[c.slug.toLowerCase()] = c.name;
+          }
+          setCategoryLabels(map);
         }
       })
       .finally(() => {
@@ -275,13 +295,16 @@ export default function AdminDirectBillingPage() {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
       if (!q) return true;
+      const catLabel = formatCategoryDisplayName(p.category, categoryLabels);
       return (
         p.name.toLowerCase().includes(q) ||
         p.skuCode.toLowerCase().includes(q) ||
-        p.colourName.toLowerCase().includes(q)
+        p.colourName.toLowerCase().includes(q) ||
+        catLabel.toLowerCase().includes(q) ||
+        p.fitType.toLowerCase().includes(q)
       );
     });
-  }, [products, search]);
+  }, [products, search, categoryLabels]);
 
   const handleSubmitBill = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -777,86 +800,118 @@ export default function AdminDirectBillingPage() {
               </p>
             ) : (
               <div className="mt-4 space-y-3">
-                {filteredProducts.map((product) => (
-                  <div
-                    key={product.id}
-                    className="rounded-2xl border border-[#eceef1] p-4 transition-colors hover:border-[#cfd3db]"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="relative h-14 w-12 shrink-0 overflow-hidden rounded-xl bg-[#f4f5f7]">
-                          <Image
-                            src={product.primaryImage}
-                            alt={product.name}
-                            fill
-                            sizes="48px"
-                            className="object-cover"
-                          />
-                        </div>
-                        <div>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-mono text-[10px] font-bold text-[#5e6470]">
-                              {product.skuCode}
-                            </span>
-                            {!product.isActive && (
-                              <span className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-800 uppercase">
-                                Inactive
-                              </span>
-                            )}
-                          </div>
-                          <p className="font-display text-sm font-bold text-[#0b0c0e]">
-                            {product.name}
-                          </p>
-                          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#5e6470]">
-                            <span
-                              className="inline-block h-2.5 w-2.5 rounded-full border border-black/15"
-                              style={{ backgroundColor: product.swatchHex }}
+                {filteredProducts.map((product) => {
+                  const catLabel = formatCategoryDisplayName(
+                    product.category,
+                    categoryLabels
+                  );
+                  const discount = getProductDiscount(
+                    product.priceInr,
+                    product.compareAtInr
+                  );
+                  return (
+                    <div
+                      key={product.id}
+                      className="rounded-2xl border border-[#eceef1] p-4 transition-colors hover:border-[#cfd3db]"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <div className="relative h-14 w-12 shrink-0 overflow-hidden rounded-xl bg-[#f4f5f7]">
+                            <Image
+                              src={product.primaryImage}
+                              alt={product.name}
+                              fill
+                              sizes="48px"
+                              className="object-cover"
                             />
-                            <span>{product.colourName}</span>
                           </div>
+                          <div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-mono text-[10px] font-bold text-[#5e6470]">
+                                {product.skuCode}
+                              </span>
+                              <span className="rounded bg-[#f2f3f5] px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[#262930] uppercase">
+                                {catLabel}
+                              </span>
+                              {!product.isActive && (
+                                <span className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-800 uppercase">
+                                  Hidden
+                                </span>
+                              )}
+                            </div>
+                            <p className="font-display text-sm font-bold text-[#0b0c0e]">
+                              {product.name}
+                            </p>
+                            <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#5e6470]">
+                              <span
+                                className="inline-block h-2.5 w-2.5 rounded-full border border-black/15"
+                                style={{ backgroundColor: product.swatchHex }}
+                              />
+                              <span>
+                                {product.colourName}
+                                {product.fitType &&
+                                product.fitType.trim().toLowerCase() !==
+                                  catLabel.toLowerCase()
+                                  ? ` • ${product.fitType}`
+                                  : ""}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="text-right">
+                          <p className="font-display text-base font-bold text-[#0b0c0e]">
+                            {formatInr(product.priceInr)}
+                          </p>
+                          {discount.hasDiscount && discount.originalPriceInr && (
+                            <p className="font-mono text-[10px] text-[#5e6470]">
+                              <span className="line-through">
+                                {formatInr(discount.originalPriceInr)}
+                              </span>{" "}
+                              <span className="font-bold text-[#ff4d00]">
+                                {discount.discountPercent}% OFF
+                              </span>
+                            </p>
+                          )}
                         </div>
                       </div>
 
-                      <p className="font-display text-base font-bold text-[#0b0c0e]">
-                        {formatInr(product.priceInr)}
-                      </p>
-                    </div>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {product.sizes.map((sizeCode) => {
+                          const invRow = product.inventory.find(
+                            (i) => i.sizeCode === sizeCode
+                          );
+                          const stockQty = invRow?.stockQty ?? 0;
+                          const inCart =
+                            billItems.find(
+                              (b) =>
+                                b.productId === product.id &&
+                                b.sizeCode === sizeCode
+                            )?.quantity ?? 0;
+                          const remaining = Math.max(0, stockQty - inCart);
 
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {product.sizes.map((sizeCode) => {
-                        const invRow = product.inventory.find(
-                          (i) => i.sizeCode === sizeCode
-                        );
-                        const stockQty = invRow?.stockQty ?? 0;
-                        const inCart =
-                          billItems.find(
-                            (b) =>
-                              b.productId === product.id &&
-                              b.sizeCode === sizeCode
-                          )?.quantity ?? 0;
-                        const remaining = Math.max(0, stockQty - inCart);
-
-                        return (
-                          <button
-                            key={sizeCode}
-                            type="button"
-                            disabled={remaining <= 0}
-                            onClick={() =>
-                              handleAddProductSize(product, sizeCode, stockQty)
-                            }
-                            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-[#d6d9e0] bg-[#f8f9fb] px-3 font-mono text-xs font-semibold text-[#0b0c0e] transition-colors hover:border-[#0b0c0e] hover:bg-[#0d0e11] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            <Plus className="h-3 w-3" />
-                            <span>{sizeCode}</span>
-                            <span className="text-[10px] opacity-70">
-                              ({remaining})
-                            </span>
-                          </button>
-                        );
-                      })}
+                          return (
+                            <button
+                              key={sizeCode}
+                              type="button"
+                              disabled={remaining <= 0}
+                              onClick={() =>
+                                handleAddProductSize(product, sizeCode, stockQty)
+                              }
+                              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-[#d6d9e0] bg-[#f8f9fb] px-3 font-mono text-xs font-semibold text-[#0b0c0e] transition-colors hover:border-[#0b0c0e] hover:bg-[#0d0e11] hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <Plus className="h-3 w-3" />
+                              <span>{sizeCode}</span>
+                              <span className="text-[10px] opacity-70">
+                                ({remaining})
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

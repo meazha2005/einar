@@ -45,7 +45,12 @@ interface AnalyticsPayload {
     unitsSold: number;
     revenueInr: number;
   }[];
-  categorySales: { category: string; units: number; revenueInr: number }[];
+  categorySales: {
+    category: string;
+    categoryLabel?: string;
+    units: number;
+    revenueInr: number;
+  }[];
 }
 
 export default function AdminOverviewPage() {
@@ -355,7 +360,7 @@ export default function AdminOverviewPage() {
                 >
                   <div>
                     <p className="font-mono font-bold uppercase text-[#0b0c0e]">
-                      {cat.category}
+                      {cat.categoryLabel || cat.category}
                     </p>
                     <p className="text-[#5e6470]">{cat.units} units sold</p>
                   </div>

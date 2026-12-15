@@ -66,9 +66,9 @@ const EMPTY_FORM: FormState = {
   name: "",
   subtitle: "",
   description: "",
-  category: "boxy",
+  category: "oversized",
   collectionName: "Monolith Drop 01",
-  fitType: "Relaxed Boxy",
+  fitType: "Oversized",
   gsm: 320,
   colourName: "Jet Black",
   swatchHex: "#111215",
@@ -77,7 +77,7 @@ const EMPTY_FORM: FormState = {
   badge: "",
   primaryImage: "/images/tee-obsidian-front.jpg",
   galleryText: "/images/tee-obsidian-front.jpg",
-  highlightsText: "100% combed Indian cotton\nSoft bio-washed finish\nDouble-stitched seams",
+  highlightsText: "Premium quality materials\nSoft bio-washed finish\nDouble-stitched seams",
   sizes: [...DEFAULT_SIZES],
   stockBySize: { S: 15, M: 20, L: 20, XL: 15, XXL: 10 },
   isFeatured: true,
@@ -669,8 +669,17 @@ export default function AdminProductsPage() {
                       {p.name}
                     </h2>
                     <p className="text-xs text-[#5e6470]">
-                      {formatCategoryDisplayName(p.category, categoryLabelMap)} •{" "}
-                      {p.colourName} • {p.fitType}
+                      {(() => {
+                        const catLabel = formatCategoryDisplayName(
+                          p.category,
+                          categoryLabelMap
+                        );
+                        return p.fitType &&
+                          p.fitType.trim().toLowerCase() !==
+                            catLabel.toLowerCase()
+                          ? `${catLabel} • ${p.colourName} • ${p.fitType}`
+                          : `${catLabel} • ${p.colourName}`;
+                      })()}
                     </p>
                     <div className="mt-2 flex flex-wrap items-baseline gap-2">
                       <span className="font-display text-base font-bold text-[#0b0c0e]">
